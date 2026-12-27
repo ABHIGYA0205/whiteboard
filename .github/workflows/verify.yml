@@ -62,17 +62,21 @@ jobs:
           node tests/server.collab.e2e.mjs
           node tests/live-stroke.e2e.mjs
           node tests/live-reconnect.e2e.mjs
-          # The browser group needs a fresh per-IP board-creation allowance.
-          kill "$api_pid"
-          wait "$api_pid" || true
-          start_api
-          wait_for_http http://127.0.0.1:4001/health/ready
+          # Isolate test groups that share one runner IP and the same API limits.
+          restart_api() {
+            kill "$api_pid"
+            wait "$api_pid" || true
+            start_api
+            wait_for_http http://127.0.0.1:4001/health/ready
+          }
+          restart_api
           BASE_URL=http://localhost:3000 API_URL=http://localhost:4001 node tests/board-opening.e2e.mjs
           node tests/workspace.e2e.mjs
           node tests/organizer.e2e.mjs
           node tests/workspace-responsive.e2e.mjs
           node tests/ai-image.e2e.mjs
           node tests/canvas-editing.e2e.mjs
+          restart_api
           BASE_URL=http://127.0.0.1:3001 node tests/multi-editor.e2e.mjs
           node tests/responsive.check.mjs
       - name: Show application logs

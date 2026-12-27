@@ -18,6 +18,21 @@ function boxesIntersect(a, b) {
 async function runChecks() {
   console.log(`Starting responsive checks against ${BASE_URL}...\n`);
   const browser = await chromium.launch({ headless: true });
+  const response = await fetch(`${API_URL}/board`, { method: "POST" });
+  if (!response.ok) throw new Error(`Board setup failed (${response.status})`);
+  const { id, ownerToken } = await response.json();
+  try {
+    await checkWidths(browser, id, ownerToken);
+  } finally {
+    await browser.close();
+    await fetch(`${API_URL}/board/${id}`, {
+      method: "DELETE", headers: { Authorization: "Bearer " + ownerToken }
+    });
+  }
+}
+
+// Each viewport gets an isolated browser context. Only the empty fixture is shared.
+async function checkWidths(browser, id, ownerToken) {
   const results = [];
   let allPassed = true;
 
@@ -33,10 +48,13 @@ async function runChecks() {
     });
 
     const page = await context.newPage();
-    const response = await fetch(`${API_URL}/board`, { method: "POST" });
-    if (!response.ok) throw new Error(`Board setup failed (${response.status})`);
-    const { id, ownerToken } = await response.json();
+    const loaded = page.waitForResponse(res =>
+      new URL(res.url()).pathname === "/board/" + id && res.request().resourceType() === "fetch"
+    );
     await page.goto(`${BASE_URL}/board/${id}?share=${encodeURIComponent(ownerToken)}`, { waitUntil: "networkidle" });
+
+    const boardResponse = await loaded;
+    if (!boardResponse.ok()) throw new Error(`Board load failed at ${width}px (${boardResponse.status()})`);
 
     // Wait for canvas shell and toolbar to mount
     await page.waitForSelector(".top-toolbar", { timeout: 10000 });
@@ -174,8 +192,6 @@ async function runChecks() {
     await context.close();
   }
 
-  await browser.close();
-
   // Print results table
   console.log("------------------------------------------------------------------------------------------------------");
   console.log("| Width  | No H-Scroll | No TopBar Overlap | Rail In Viewport | Prop Sheet OK | Tap Select | Status |");
@@ -190,10 +206,9 @@ async function runChecks() {
 
   if (!allPassed) {
     console.error("❌ Some responsive checks failed.");
-    process.exit(1);
+    process.exitCode = 1;
   } else {
     console.log("✅ All responsive checks passed across all breakpoints (320px to 1440px)!");
-    process.exit(0);
   }
 }
 
