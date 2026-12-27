@@ -1,5 +1,6 @@
 "use client";
 
+import { BoardOrganizer } from "@/components/Modals/BoardOrganizer";
 import { Canvas } from "@/components/Canvas/Canvas";
 import { getCombinedBounds } from "@/components/Canvas/drawingUtils";
 import { Toolbar } from "@/components/Toolbar";
@@ -11,7 +12,7 @@ import { clearToken, getToken, setToken, decodeRole, type BoardRole } from "@/li
 import { clearLegacyTitle, readLegacyTitle, rememberRecentBoard, removeRecentBoard } from "@/lib/recentBoards";
 import { useSocket } from "@/hooks/useSocket";
 import { useBoardStore } from "@/store/boardStore";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import type { PresenceUser, WhiteboardElement } from "@shared/types";
 import { DEFAULT_BOARD_TITLE, MAX_BOARD_TITLE_LENGTH } from "@shared/types";
 import { ShortcutsModal } from "@/components/Modals/ShortcutsModal";
@@ -24,6 +25,8 @@ import { Minimap } from "@/components/Canvas/Minimap";
 import { BoardLoadingScreen } from "@/components/Common/BoardLoadingScreen";
 import { CanvasFlowLogo } from "@/components/Common/CanvasFlowLogo";
 import {
+  ListChecks,
+  Search,
   Undo2,
   Redo2,
   Plus,
@@ -87,9 +90,12 @@ export default function BoardPage({ params }: BoardPageProps) {
   const [boardRole, setBoardRole] = useState<BoardRole | null>(null);
   const [isUnauthenticated, setIsUnauthenticated] = useState(false);
   const [pastedLinkInput, setPastedLinkInput] = useState("");
+  const flushSave = useRef<(() => void) | null>(null);
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [clearedElementsBackup, setClearedElementsBackup] = useState<WhiteboardElement[] | null>(null);
+
+  const [organizer, setOrganizer] = useState<"actions" | "find" | null>(null);
 
   // Modal visibility states
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
@@ -300,6 +306,9 @@ export default function BoardPage({ params }: BoardPageProps) {
       }
     };
 
+    // Publish discrete action changes through the committed save. A preview
+    // could let a peer complete an item before its creation reaches storage.
+    flushSave.current = save;
     const interval = window.setInterval(save, 1000);
     const saveOnReconnect = () => {
       retryAt = 0;
@@ -308,6 +317,7 @@ export default function BoardPage({ params }: BoardPageProps) {
     window.addEventListener("online", saveOnReconnect);
     return () => {
       controller.abort();
+      flushSave.current = null;
       window.clearInterval(interval);
       window.removeEventListener("online", saveOnReconnect);
     };
@@ -378,6 +388,7 @@ export default function BoardPage({ params }: BoardPageProps) {
   };
 
   useKeyboardShortcuts({
+    onFind: () => setOrganizer("find"),
     onClear: handleClear,
     onReplace: collaboration.emitReplace,
     onShowShortcuts: () => setIsShortcutsOpen(true)
@@ -443,6 +454,7 @@ export default function BoardPage({ params }: BoardPageProps) {
           mobileTitleEditor={titleEditor}
           saveStatus={saveStatus}
           isViewer={isViewer}
+          onOrganize={setOrganizer}
           onClear={handleClear}
           onDeleteBoard={canManage ? handleDeleteBoard : undefined}
           onFit={() => fitBoardContent(useBoardStore.getState().elements)}
@@ -728,7 +740,18 @@ export default function BoardPage({ params }: BoardPageProps) {
             <Redo2 size={15} />
           </button>
         </div>
+        <div className="control-group">
+          <button className="control-button" onClick={() => setOrganizer("find")}
+            aria-label="Find on board" title="Find on board (Cmd/Ctrl+F)"><Search size={16} /></button>
+          <button className="control-button" style={{ width: "auto", gap: 6, paddingInline: 9, fontSize: 12 }}
+            onClick={() => setOrganizer("actions")} title="View action items" aria-label="Action items">
+            <ListChecks size={17} /> Actions
+          </button>
+        </div>
       </div>
+      {organizer && <BoardOrganizer key={boardId} initial={organizer} title={boardTitle}
+        readOnly={isViewer} onChange={() => flushSave.current?.()} onClose={() => setOrganizer(null)}
+        onJump={(element) => fitBoardContent([element])} />}
 
       {/* F5.2: Canvas Minimap */}
       <Minimap />

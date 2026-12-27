@@ -5,6 +5,7 @@ import type { ToolType, WhiteboardElement } from "@shared/types";
 import { useEffect } from "react";
 
 type UseKeyboardShortcutsOptions = {
+  onFind: () => void;
   onClear: () => void;
   onReplace: (elements: WhiteboardElement[]) => void;
   onShowShortcuts?: () => void;
@@ -27,6 +28,7 @@ const SHORTCUT_TO_TOOL: Record<string, ToolType> = {
 };
 
 export function useKeyboardShortcuts({
+  onFind,
   onClear,
   onReplace,
   onShowShortcuts
@@ -62,12 +64,18 @@ export function useKeyboardShortcuts({
         Boolean(activeEl?.isContentEditable) ||
         Boolean(useBoardStore.getState().editingElementId);
 
-      if (isTyping) {
+      if (isTyping || target?.closest('dialog, [role="dialog"]')) {
         return;
       }
 
       const key = event.key.toLowerCase();
       const isMeta = event.metaKey || event.ctrlKey;
+
+      if (isMeta && key === "f") {
+        event.preventDefault();
+        onFind();
+        return;
+      }
 
       // Select all elements on canvas (Cmd+A / Ctrl+A)
       if (isMeta && key === "a") {
@@ -235,6 +243,7 @@ export function useKeyboardShortcuts({
     copySelected,
     deleteSelected,
     duplicateSelected,
+    onFind,
     onClear,
     onReplace,
     onShowShortcuts,

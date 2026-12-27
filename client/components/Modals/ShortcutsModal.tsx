@@ -66,6 +66,7 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
     {
       title: "🔍 Navigation & View",
       items: [
+        { label: "Find on board", keys: ["Cmd/Ctrl", "F"] },
         { label: "Zoom In", keys: ["+"] },
         { label: "Zoom Out", keys: ["-"] },
         { label: "Reset View", keys: ["Shift", "1"] },

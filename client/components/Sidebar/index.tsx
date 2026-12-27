@@ -4,6 +4,8 @@ import { useState, useEffect, useRef } from "react";
 import {
   Menu,
   X,
+  ListChecks,
+  Search,
   FolderOpen,
   Save,
   Download,
@@ -35,13 +37,14 @@ type SidebarProps = {
   isViewer?: boolean;
   boardTitle?: string;
   mobileTitleEditor: React.ReactNode;
+  onOrganize: (mode: "find" | "actions") => void;
   onClear: () => void;
   onFit: () => void;
   onDeleteBoard?: () => void;
   onShowShortcuts?: () => void;
 };
 
-export function Sidebar({ boardId, boardTitle, mobileTitleEditor, saveStatus, isViewer, onClear, onFit, onDeleteBoard, onShowShortcuts }: SidebarProps) {
+export function Sidebar({ boardId, boardTitle, mobileTitleEditor, saveStatus, isViewer, onOrganize, onClear, onFit, onDeleteBoard, onShowShortcuts }: SidebarProps) {
   const [isOpen, setIsOpen] = useState(false);
   const theme = useBoardStore((state) => state.theme);
   const setTheme = useBoardStore((state) => state.setTheme);
@@ -242,6 +245,13 @@ export function Sidebar({ boardId, boardTitle, mobileTitleEditor, saveStatus, is
           accept=".json" 
           onChange={handleFileOpen} 
         />
+        <button className="menu-item menu-item-start" onClick={() => { setIsOpen(false); onOrganize("actions"); }}>
+          <ListChecks size={16} /> Action items
+        </button>
+        <button className="menu-item menu-item-start" onClick={() => { setIsOpen(false); onOrganize("find"); }}>
+          <Search size={16} /> Find on board
+        </button>
+        <div className="menu-divider" />
         <button className="menu-item" onClick={handleOpenClick} aria-label="Open board file" disabled={isImporting}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <FolderOpen size={16} />

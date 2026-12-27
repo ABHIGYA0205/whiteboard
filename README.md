@@ -4,6 +4,15 @@ A high-performance, real-time collaborative whiteboard built with Next.js 16, Ty
 
 ---
 
+## Run a retrospective
+
+1. Start a **Sprint retro** board and share an editor link with your team.
+2. Press **Cmd/Ctrl+F** to search board text. On mobile, open the board menu and choose **Find on board**. Select a result to center it on the canvas.
+3. Use the checklist icon beside a sticky note to turn it into an action. Or open **Actions → New action**. Add an owner and an optional due date.
+4. Check tasks off together. Use **Open only** to see outstanding work or **Copy recap** for the full Markdown checklist. Viewers can search and copy the recap.
+
+Actions are ordinary sticky notes that start with ☐ or ☑. Their last lines can hold an owner and a due date. Removing the checkbox turns the item back into a plain note. Owner names are labels and do not send notifications. The recap includes all action items, even when a filter is active.
+
 ## Architecture Overview
 
 ```mermaid
