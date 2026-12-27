@@ -1,5 +1,6 @@
 "use client";
 
+import { WorkshopPanel, type LiveWorkshop } from "@/components/Modals/Workshop";
 import { BoardOrganizer } from "@/components/Modals/BoardOrganizer";
 import { Canvas } from "@/components/Canvas/Canvas";
 import { getCombinedBounds } from "@/components/Canvas/drawingUtils";
@@ -95,6 +96,8 @@ export default function BoardPage({ params }: BoardPageProps) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [clearedElementsBackup, setClearedElementsBackup] = useState<WhiteboardElement[] | null>(null);
 
+  const [workshop, setWorkshop] = useState<LiveWorkshop | null>(null);
+  const [workshopOpen, setWorkshopOpen] = useState(false);
   const [organizer, setOrganizer] = useState<"actions" | "find" | null>(null);
 
   // Modal visibility states
@@ -187,6 +190,7 @@ export default function BoardPage({ params }: BoardPageProps) {
   }, [isViewer]);
 
   const collaboration = useSocket(boardId, {
+    onWorkshop: setWorkshop,
     enabled: loadedBoardId === boardId && !isUnauthenticated && !loadError,
     onTitleChange: (title) => {
       if (title === serverTitle) return;
@@ -454,6 +458,7 @@ export default function BoardPage({ params }: BoardPageProps) {
           mobileTitleEditor={titleEditor}
           saveStatus={saveStatus}
           isViewer={isViewer}
+          onWorkshop={() => setWorkshopOpen(true)}
           onOrganize={setOrganizer}
           onClear={handleClear}
           onDeleteBoard={canManage ? handleDeleteBoard : undefined}
@@ -749,6 +754,8 @@ export default function BoardPage({ params }: BoardPageProps) {
           </button>
         </div>
       </div>
+      <WorkshopPanel data={workshop?.boardId === boardId ? workshop : null} owner={canManage} viewer={isViewer}
+        open={workshopOpen} setOpen={setWorkshopOpen} send={collaboration.workshop} />
       {organizer && <BoardOrganizer key={boardId} initial={organizer} title={boardTitle}
         readOnly={isViewer} onChange={() => flushSave.current?.()} onClose={() => setOrganizer(null)}
         onJump={(element) => fitBoardContent([element])} />}

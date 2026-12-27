@@ -103,6 +103,33 @@ try {
   console.log("PASS browser AI contract, exact action details and unavailable model fallback");
   await owner.keyboard.press("Escape");
   await owner.locator("dialog").waitFor({ state: "hidden" });
+  await viewer.keyboard.press("Escape");
+  await editor.keyboard.press("Escape");
+  for (const page of [owner, editor, viewer]) {
+    await button(page, "Open menu").click();
+    await button(page, "Workshop").click();
+  }
+  await button(owner, "Start timer").click();
+  await button(owner, "Pause").click();
+  for (const page of [owner, editor, viewer]) await page.getByRole("timer").filter({ hasText: "paused" }).waitFor();
+  assert.equal(await viewer.getByRole("timer").innerText(), await owner.getByRole("timer").innerText());
+  assert.equal(await button(editor, "Resume").count(), 0);
+  await button(owner, "Resume").click();
+  await owner.getByLabel("Poll question").fill("Next release?");
+  await owner.getByLabel(/Choices/).fill("April\nMay");
+  await button(owner, "Start vote").click();
+  await button(editor, "Vote for May").click();
+  await owner.getByText(/1 vote ·/).waitFor();
+  assert.ok(await button(viewer, "Vote for May").isDisabled());
+  await editor.reload();
+  await editor.getByText(/Live vote/).click();
+  await button(editor, "Vote for April").click();
+  await button(owner, "Vote for April").getByText("1").waitFor();
+  assert.ok(await owner.getByText(/1 vote ·/).isVisible());
+  await button(owner, "Close voting").click();
+  await editor.getByText(/Voting closed/).waitFor();
+  assert.ok(await button(editor, "Vote for April").isDisabled());
+  console.log("PASS shared countdown, voting, reconnect, permissions and close");
   assert.deepEqual(errors, []);
   console.log("PASS read-only mobile, storage, reload, owner search and keyboard dismissal");
 } finally {

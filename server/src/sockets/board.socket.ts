@@ -1,3 +1,4 @@
+import { Session } from "./workshop";
 import type { Server, Socket } from "socket.io";
 import { getBoard, updateBoard, deleteBoard, hasValidTokenOwner } from "../services/board.service";
 import { verifyBoardToken, type BoardRole } from "../utils/token";
@@ -13,6 +14,7 @@ function colorFor(userId: string) {
 }
 
 type LiveBoard = {
+  workshop: Session;
   users: Map<string, PresenceUser>;
   previews: Map<string, WhiteboardElement>;
   deletedIds: Set<string>;
@@ -157,7 +159,7 @@ export function registerBoardSocket(io: Server, socket: Socket) {
 
       let room = liveBoards.get(boardId);
       if (!room) {
-        room = { users: new Map(), previews: new Map(), deletedIds: new Set(), version: board.version };
+        room = { workshop: new Session(), users: new Map(), previews: new Map(), deletedIds: new Set(), version: board.version };
         liveBoards.set(boardId, room);
       }
       if (room.idleTimer) {
@@ -167,12 +169,21 @@ export function registerBoardSocket(io: Server, socket: Socket) {
       for (const id of board.deletedElementIds ?? []) room.deletedIds.add(id);
       room.users.set(socket.id, { ...identity });
       sendState(board, room);
+      socket.emit("workshop:state", { boardId, state: room.workshop.state, now: Date.now() });
       publishPresence(io, boardId, room);
     } catch {
       if (socket.connected && attempt === joinAttempt) {
         socket.emit("join-unavailable", { boardId });
       }
     }
+  });
+
+  const voter = isElementId(socket.handshake.auth.voter) ? socket.handshake.auth.voter : userId;
+  socket.on("workshop:command", ({ boardId, command }) => {
+    const room = joinedRoom(boardId, true);
+    if (!room || !membership) return;
+    if (!room.workshop.apply(command, membership.role, voter)) return;
+    io.to(roomName(boardId)).emit("workshop:state", { boardId, state: room.workshop.state, now: Date.now() });
   });
 
   socket.on("request-presence", ({ boardId }) => {

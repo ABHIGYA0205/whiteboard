@@ -200,3 +200,7 @@ For a production server, set `NODE_ENV=production`, a stable random `BOARD_SECRE
 ### AI meeting summaries
 
 Open Actions → AI summary. Add a transcript if you have one, then generate and review the editable draft. The [browser Summarizer API](https://developer.chrome.com/docs/ai/summarizer-api) runs locally when supported. A model download may be necessary. Generation uses the first 12,000 characters of combined notes and board text. If unavailable, the labeled outline shows the first eight unique lines. Both paths append the complete checklist directly from the board.
+
+### Live workshops
+
+In the board menu, choose Workshop. Owners can run a 1–120 minute countdown and a single-choice poll. Owners and editors can change their votes, viewers can watch, and everyone sees totals. A tab keeps its ballot across reloads. This is informal voting, with no identity verification. The server keeps live sessions in memory until restart or two minutes after the last participant leaves. Use a single API instance for shared live state.

@@ -6,6 +6,7 @@ import { removeRecentBoard } from "@/lib/recentBoards";
 import type {
   CursorPosition, DrawEventPayload, DrawProgressPayload, Point, PresenceUser, WhiteboardElement
 } from "@shared/types";
+import type { Workshop, WorkshopCommand } from "@shared/workshop";
 import type { Socket } from "socket.io-client";
 import { useEffect, useMemo, useRef } from "react";
 
@@ -33,9 +34,12 @@ type StateMessage = { boardId: string; title?: string; elements: WhiteboardEleme
 
 export function useSocket(boardId: string, options?: {
   enabled?: boolean;
+  onWorkshop?: (data: { boardId: string; state: Workshop; offset: number } | null) => void;
   onJoinDenied?: (code: string) => void;
   onTitleChange?: (title: string) => void;
 }) {
+  const workshop = useRef(options?.onWorkshop);
+  workshop.current = options?.onWorkshop;
   const enabled = options?.enabled ?? true;
   const onJoinDenied = useRef(options?.onJoinDenied);
   onJoinDenied.current = options?.onJoinDenied;
@@ -117,6 +121,9 @@ export function useSocket(boardId: string, options?: {
 
     return {
       flushPointerUpdates,
+      workshop(command: WorkshopCommand) {
+        joinedSocket()?.emit("workshop:command", { boardId, command });
+      },
       emitDraw(element: WhiteboardElement) {
         if (useBoardStore.getState().isLocked) return;
         const socket = joinedSocket();
@@ -196,6 +203,8 @@ export function useSocket(boardId: string, options?: {
       const state = useBoardStore.getState;
       const userId = getLocalUserId();
       state().setCurrentUserId(userId);
+      const voter = sessionStorage.getItem("canvasflow:voter") || crypto.randomUUID?.() || userId;
+      sessionStorage.setItem("canvasflow:voter", voter);
       const activeSocket = io(getSocketUrl(), {
         autoConnect: false,
         transports: ["websocket", "polling"],
@@ -203,7 +212,7 @@ export function useSocket(boardId: string, options?: {
         reconnectionDelay: 300,
         reconnectionDelayMax: 2000,
         randomizationFactor: 0.3,
-        auth: { userId }
+        auth: { userId, voter }
       });
       socket = activeSocket;
       const connection = { socket: activeSocket, boardId, joined: false };
@@ -219,7 +228,11 @@ export function useSocket(boardId: string, options?: {
       }
 
       activeSocket.on("connect", join);
+      activeSocket.on("workshop:state", ({ boardId: target, state, now }) => {
+        if (target === boardId) workshop.current?.({ boardId, state, offset: now - Date.now() });
+      });
       activeSocket.on("disconnect", () => {
+        workshop.current?.(null);
         connection.joined = false;
         resetQueue();
         state().setPresenceUsers([]);

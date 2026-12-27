@@ -37,6 +37,7 @@ type SidebarProps = {
   isViewer?: boolean;
   boardTitle?: string;
   mobileTitleEditor: React.ReactNode;
+  onWorkshop: () => void;
   onOrganize: (mode: "find" | "actions") => void;
   onClear: () => void;
   onFit: () => void;
@@ -44,7 +45,7 @@ type SidebarProps = {
   onShowShortcuts?: () => void;
 };
 
-export function Sidebar({ boardId, boardTitle, mobileTitleEditor, saveStatus, isViewer, onOrganize, onClear, onFit, onDeleteBoard, onShowShortcuts }: SidebarProps) {
+export function Sidebar({ boardId, boardTitle, mobileTitleEditor, saveStatus, isViewer, onWorkshop, onOrganize, onClear, onFit, onDeleteBoard, onShowShortcuts }: SidebarProps) {
   const [isOpen, setIsOpen] = useState(false);
   const theme = useBoardStore((state) => state.theme);
   const setTheme = useBoardStore((state) => state.setTheme);
@@ -245,6 +246,9 @@ export function Sidebar({ boardId, boardTitle, mobileTitleEditor, saveStatus, is
           accept=".json" 
           onChange={handleFileOpen} 
         />
+        <button className="menu-item menu-item-start" onClick={() => { setIsOpen(false); onWorkshop(); }}>
+          <Clock size={16} /> Workshop
+        </button>
         <button className="menu-item menu-item-start" onClick={() => { setIsOpen(false); onOrganize("actions"); }}>
           <ListChecks size={16} /> Action items
         </button>
