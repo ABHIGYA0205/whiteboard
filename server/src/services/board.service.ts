@@ -12,7 +12,8 @@ export class VersionConflictError extends Error {
   }
 }
 
-// In-memory store fallback when MongoDB is offline or reconnecting
+// Only the isolated Node test runner can use volatile storage. A running API
+// must never acknowledge a write that disappears when MongoDB connects.
 const inMemoryBoards = new Map<string, BoardDocument>();
 
 export class BoardStorageUnavailableError extends Error {
@@ -24,7 +25,9 @@ export class BoardStorageUnavailableError extends Error {
 }
 
 function allowMemoryFallback() {
-  if (process.env.NODE_ENV === "production") throw new BoardStorageUnavailableError();
+  if (!process.env.NODE_TEST_CONTEXT || process.env.NODE_ENV === "production") {
+    throw new BoardStorageUnavailableError();
+  }
 }
 
 export const SHA256_HEX = /^[0-9a-f]{64}$/;
@@ -82,6 +85,7 @@ export async function createBoard(
   ownerId?: string,
   { title, elements = [] }: Pick<BoardDocument, "title"> & { elements?: WhiteboardElement[] } = {}
 ): Promise<BoardDocument & { ownerToken?: string }> {
+  if (!isMongoConnected()) allowMemoryFallback();
   let ownerToken: string | undefined;
   let effectiveOwnerId = ownerId;
   if (effectiveOwnerId === undefined) {

@@ -71,7 +71,7 @@ export default function HomePage() {
     createTrigger.current = trigger;
     setError(null);
     setIsCreating(true);
-    const timeout = window.setTimeout(() => request.abort(), 30_000);
+    const timeout = window.setTimeout(() => request.abort(), 90_000);
 
     try {
       const template = starter && BOARD_TEMPLATES.find(({ id }) => id === starter.id);

@@ -88,6 +88,7 @@ async function start() {
 
   // Readiness check that verifies MongoDB connection (A8.5)
   app.get("/health/ready", async (_request, response) => {
+    response.setHeader("Cache-Control", "no-store");
     const isMongoConnected = mongoose.connection.readyState === 1;
     if (!isMongoConnected) {
       response.status(503).json({ ready: false, mongo: "disconnected" });

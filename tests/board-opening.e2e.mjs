@@ -18,6 +18,15 @@ try {
   const create = gate();
   const open = gate();
   let creations = 0;
+  let probes = 0;
+  const ready = gate();
+  const retried = gate();
+  await page.route(api + "/health/ready", async (route) => {
+    if (++probes === 1) return route.fulfill({ status: 503, json: { ready: false } });
+    retried.release();
+    await ready.pending;
+    await route.continue();
+  });
   await page.route(api + "/board", async (route) => {
     if (route.request().method() === "POST") {
       creations++;
@@ -37,6 +46,12 @@ try {
   await opening.waitFor();
   assert.equal(await page.locator("#hero-create-board-btn").isDisabled(), true);
   if (process.env.LOADER_SCREENSHOT) await page.screenshot({ path: process.env.LOADER_SCREENSHOT });
+  await Promise.race([
+    retried.pending,
+    page.waitForTimeout(5000).then(() => assert.fail("No retry after cold startup"))
+  ]);
+  assert.equal(creations, 0, "Never create a board before storage is ready");
+  ready.release();
   create.release();
   await page.waitForURL("**/board/*");
   await opening.waitFor();
@@ -53,6 +68,9 @@ try {
     id: boardId,
     token: await page.evaluate((id) => sessionStorage.getItem(`canvasflow:token:${id}`), boardId)
   };
+  await page.reload();
+  await page.locator(".board-canvas").waitFor();
+  console.log("PASS delayed storage readiness results in one persistent board");
   let fail = true;
   await page.unrouteAll();
   await page.route(api + "/board/*", async (route) => {

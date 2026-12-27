@@ -78,10 +78,38 @@ async function request<T>(path: string, init?: RequestInit, explicitBoardId?: st
   return response.json() as Promise<T>;
 }
 
+// A sleeping API may accept HTTP requests before MongoDB is connected.
+// Retry only the safe readiness probe. Replaying a POST could duplicate a board.
+async function waitForStorage(signal: AbortSignal) {
+  let delay = 400;
+  for (;;) {
+    signal.throwIfAborted();
+    const response = await fetch(getApiUrl() + "/health/ready", {
+      cache: "no-store", signal
+    }).catch(() => null);
+    if (response?.ok && (await response.json()).ready === true) return;
+    if (response && response.status < 500) throw new Error("Board storage is unavailable.");
+    signal.throwIfAborted();
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        signal.removeEventListener("abort", cancel);
+        resolve();
+      }, delay);
+      function cancel() {
+        clearTimeout(timer);
+        reject(signal.reason);
+      }
+      signal.addEventListener("abort", cancel, { once: true });
+    });
+    delay = Math.min(delay * 2, 3000);
+  }
+}
+
 export async function createBoard(
   signal?: AbortSignal,
   initial?: { title: string; elements: WhiteboardElement[] }
 ): Promise<BoardDocument> {
+  await waitForStorage(signal ?? AbortSignal.timeout(75_000));
   const board = await request<BoardDocument>("/board", {
     method: "POST", signal, body: initial ? JSON.stringify(initial) : undefined
   });
