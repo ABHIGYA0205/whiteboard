@@ -1,3 +1,5 @@
+import { billing, billingLink, hasPro } from "../services/billing";
+import type { WhiteboardElement } from "@shared/types";
 import { settings, destinations, deliver, type Destination } from "../services/connectors";
 import { readAction, recap } from "../shared/actions";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -51,7 +53,8 @@ workspaceRouter.use(rateLimiter({ max: 100, windowMs: 60_000 }));
 workspaceRouter.get("/:id", authorized(async (_req, res, space, owner) => {
   const boards = await BoardModel.find({ workspace: space.id }, "id title version updatedAt -_id").sort({ updatedAt: -1 }).lean();
   const history = await Checkpoint.find({ workspace: space.id }, "id title board version createdAt -_id").sort({ createdAt: -1 }).lean();
-  res.json({ id: space.id, name: space.name, owner, boards, history });
+  res.json({ id: space.id, name: space.name, owner, boards, history,
+    pro: hasPro(space), billingReady: owner && Boolean(billing()), hasCustomer: owner && Boolean(space.stripeCustomer) });
 }, false));
 
 workspaceRouter.post("/:id/invite", authorized(async (_req, res, space) => {
@@ -132,6 +135,33 @@ workspaceRouter.post("/:id/exports/:board", rateLimiter({ max: 15, windowMs: 60_
   } catch {
     res.status(502).json({ error: "Delivery unconfirmed. Check the destination before retrying." });
   }
+}));
+
+workspaceRouter.post("/:id/billing/:action", rateLimiter({ max: 10, windowMs: 60_000 }), authorized(async (req, res, space) => {
+  const config = billing();
+  if (!config) return res.status(503).json({ error: "Subscriptions are not configured." });
+  const action = req.params.action;
+  if (action !== "checkout" && action !== "portal") return res.sendStatus(404);
+  try {
+    const url = await billingLink(space, config, action === "portal");
+    res.json({ url });
+  } catch {
+    res.status(502).json({ error: "Billing is unavailable. Please try again later." });
+  }
+}));
+
+workspaceRouter.get("/:id/report/:format", authorized(async (req, res, space) => {
+  if (!hasPro(space)) return res.status(402).json({ error: "A Pro workspace is required." });
+  const format = req.params.format;
+  if (format !== "json" && format !== "markdown") return res.sendStatus(404);
+  // Only export board content, never ownership, invite or billing records.
+  const boards = await BoardModel.find({ workspace: space.id }, "title version elements -_id").lean();
+  if (format === "json") return res.json({ boards });
+  const sections = boards.map(board => {
+    const actions = board.elements.flatMap((el: WhiteboardElement) => readAction(el) ?? []);
+    return actions.length ? "## " + recap(board.title || "Board", actions) : "";
+  });
+  res.json({ markdown: ["# " + space.name, ...sections].filter(Boolean).join("\n\n") });
 }));
 
 workspaceRouter.use((error: unknown, _req: Request, res: Response, _next: unknown) => {

@@ -26,6 +26,10 @@ services:
       CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:3000,http://localhost:3001}
       BOARD_SECRET: ${BOARD_SECRET:?Set BOARD_SECRET in the Compose .env file}
       POLLINATIONS_API_KEY: ${POLLINATIONS_API_KEY:-}
+      WORKSPACE_INTEGRATIONS: ${WORKSPACE_INTEGRATIONS:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_PRICE_ID: ${STRIPE_PRICE_ID:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
       HF_TOKEN: ${HF_TOKEN:-}
     volumes:
       - uploads_data:/app/server/uploads

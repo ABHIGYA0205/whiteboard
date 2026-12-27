@@ -1,3 +1,4 @@
+import { stripeWebhook } from "./services/billing";
 import cors from "cors";
 import express from "express";
 import http from "http";
@@ -71,6 +72,7 @@ async function start() {
     express.static(getUploadsDir(), { fallthrough: false })
   );
 
+  app.post("/stripe/webhook", express.raw({ type: "application/json", limit: "1mb" }), stripeWebhook);
   app.use(cors(corsOptions));
   // Allow an 8 MB image to reach the handler after base64 encoding.
   app.use(express.json({ limit: "12mb" }));

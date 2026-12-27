@@ -3,6 +3,8 @@ import mongoose, { Schema } from "mongoose";
 export const Workspace = mongoose.model("Workspace", new Schema({
   id: { type: String, required: true, unique: true },
   name: { type: String, required: true },
+  stripeCustomer: { type: String, unique: true, sparse: true },
+  paidUntil: Date,
   ownerHash: { type: String, required: true },
   inviteId: { type: String, required: true }
 }, { timestamps: true }));

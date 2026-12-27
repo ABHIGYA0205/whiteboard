@@ -74,6 +74,7 @@ jobs:
           node tests/workspace.e2e.mjs
           node tests/organizer.e2e.mjs
           node tests/teams.e2e.mjs
+          node tests/billing.e2e.mjs
           node tests/workspace-responsive.e2e.mjs
           node tests/ai-image.e2e.mjs
           node tests/canvas-editing.e2e.mjs

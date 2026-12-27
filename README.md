@@ -228,3 +228,13 @@ Set the API server's `WORKSPACE_INTEGRATIONS` secret to JSON keyed by the worksp
 ```
 
 Use [GitHub Issues write permission](https://docs.github.com/en/rest/issues/issues#create-an-issue), a [Jira Cloud service account and API token](https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/) with [project issue creation permissions](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/), and a [Slack bot](https://docs.slack.dev/reference/methods/chat.postMessage/) with chat:write in the destination channel. Only use this configuration on workspaces whose owners you trust to post under these credentials.
+
+### Flat-rate Pro subscriptions
+
+Workspace owners can review a recurring [Stripe Checkout](https://docs.stripe.com/api/checkout/sessions/create) price and open the Stripe customer portal. Guests never add seats. Boards, history and invitations stay free. Pro unlocks the owner's consolidated Markdown action report and bulk JSON export of current boards. Exports contain board text and image references, so handle them as private team data.
+
+1. In Stripe test mode create a flat recurring price and enable the customer portal. Set the API server's `STRIPE_SECRET_KEY` and `STRIPE_PRICE_ID`. Put the public web URL first in `CLIENT_ORIGIN`.
+2. Register POST `/stripe/webhook` on the public API for `checkout.session.completed`, `invoice.paid` and customer.subscription events including created, updated, deleted, paused and resumed. Set `STRIPE_WEBHOOK_SECRET` to the endpoint signing secret. Follow [Stripe's webhook setup](https://docs.stripe.com/events/manage-webhook-endpoints) and [subscription events](https://docs.stripe.com/billing/subscriptions/webhooks).
+3. Confirm a test purchase, renewal, cancellation and portal access in your Stripe test account before switching environments. Use separate test and production databases and secrets. Never share the private workspace owner link. It can open the customer portal. For wider paid deployment, add account-based owner verification and recovery.
+
+The browser redirect never activates Pro. The API verifies signed events, reads current matching subscriptions from Stripe and grants access through the active or trial period. With missing configuration, checkout stays disabled. No live payment is required for the test suite.

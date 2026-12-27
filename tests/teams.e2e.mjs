@@ -26,6 +26,9 @@ try {
   const base = api + "/workspaces/" + id;
   const key = await owner.evaluate(id => sessionStorage.getItem("team:" + id), id);
   const headers = { Authorization: "Bearer " + key, "Content-Type": "application/json" };
+  await owner.getByText("Free workspace", { exact: true }).waitFor();
+  assert.equal((await fetch(base + "/report/json", { headers })).status, 402);
+  assert.equal((await fetch(base + "/report/markdown", { headers })).status, 402);
   const read = async () => (await fetch(base, { headers })).json();
   const [board] = (await read()).boards;
   const { token } = await (await fetch(base + "/open/" + board.id, { method: "POST", headers })).json();
@@ -58,6 +61,12 @@ try {
   assert.equal(await button(guest, "Save version").count(), 0);
   assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.equal((await fetch(base + "/boards", { method: "POST", headers: guestHeaders })).status, 403);
+  for (const action of ["checkout", "portal"]) {
+    assert.equal((await fetch(base + "/billing/" + action, { method: "POST", headers: guestHeaders })).status, 403);
+  }
+  assert.equal((await fetch(base + "/report/json", { headers: guestHeaders })).status, 403);
+  assert.equal(await button(guest, "Manage billing").count(), 0);
+  console.log("PASS no premium reports on free workspaces and no billing access for guests");
   const exportsUrl = base + "/exports/" + board.id;
   assert.equal((await fetch(exportsUrl, { headers: guestHeaders })).status, 403);
   assert.equal((await fetch(exportsUrl, { headers: guestHeaders, method: "POST" })).status, 403);

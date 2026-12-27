@@ -11,7 +11,7 @@ import styles from "./team.module.css";
 
 type Board = { id: string; title: string; updatedAt: string; version: number };
 type Snapshot = { id: string; title: string; board: string; version: number; createdAt: string };
-type Team = { id: string; name: string; owner: boolean; boards: Board[]; history: Snapshot[] };
+type Team = { pro: boolean; billingReady: boolean; hasCustomer: boolean; id: string; name: string; owner: boolean; boards: Board[]; history: Snapshot[] };
 type Access = { id: string; key: string };
 type Saved = Access & { name: string; owner: boolean };
 
@@ -79,11 +79,31 @@ export default function Teams() {
     const key = url.hash.slice(1) || sessionStorage.getItem("team:" + id) || teams.find(s => s.id === id)?.key;
     if (!key) { setBusy(false); setError("Open your private owner link or team invite."); return; }
     setAccess({ id, key });
-    void run(() => load({ id, key }));
+    void run(async () => {
+      await load({ id, key });
+      if (url.searchParams.get("checkout") === "complete") {
+        setNotice("Back from Stripe. Refresh in a moment if your plan is still updating.");
+      }
+    });
   }, []);
 
   const post = (path: string, body: unknown = {}) => request(path, access, body);
   const refresh = () => load(access!);
+  const billing = (action: "checkout" | "portal") => run(async () => {
+    const { url } = await post("/billing/" + action);
+    location.assign(url);
+  });
+  const download = (format: "json" | "markdown") => run(async () => {
+    const result = await request("/report/" + format, access);
+    const json = format === "json";
+    const file = new Blob([json ? JSON.stringify(result, null, 2) : result.markdown],
+      { type: json ? "application/json" : "text/markdown" });
+    const anchor = document.createElement("a");
+    anchor.href = URL.createObjectURL(file);
+    anchor.download = "canvasflow-" + team!.id + (json ? ".json" : ".md");
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(anchor.href), 10000);
+  });
   const copyLink = async (key: string, label: string) => {
     const value = location.origin + "/teams?id=" + team!.id + "#" + key;
     try { await navigator.clipboard.writeText(value); setNotice(label + " copied."); }
@@ -131,6 +151,20 @@ export default function Teams() {
             }}>Revoke invites</button>
           </>}
         </div>
+        <article aria-label="Workspace plan">
+          <div><strong>{team.pro ? "Pro" : "Free"} workspace</strong>
+            <small>Guests join free. Pro includes a cross-board action report and bulk JSON export.</small>
+            {team.owner && !team.billingReady && <small>Stripe billing is not configured on this server.</small>}
+          </div>
+          {team.owner && team.pro && <>
+            <button onClick={() => download("markdown")}>Action report</button>
+            <button onClick={() => download("json")}>Export all boards</button>
+          </>}
+          {team.owner && team.billingReady && <>
+            {!team.pro && <button className={styles.primary} onClick={() => billing("checkout")}>Review Pro on Stripe</button>}
+            {team.hasCustomer && <button onClick={() => billing("portal")}>Manage billing</button>}
+          </>}
+        </article>
         <h2>Shared boards</h2>
         {team.owner && <>
           <form onSubmit={e => {
