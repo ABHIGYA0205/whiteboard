@@ -6,6 +6,7 @@ import { ArrowLeft, Plus, Users, History, ArrowUpRight } from "lucide-react";
 import { getApiUrl } from "@/lib/api";
 import { decodeRole, getToken, setToken } from "@/lib/boardAuth";
 import { readRecentBoards, type RecentBoard } from "@/lib/recentBoards";
+import { ExportPanel, type Preview } from "./ExportPanel";
 import styles from "./team.module.css";
 
 type Board = { id: string; title: string; updatedAt: string; version: number };
@@ -33,6 +34,7 @@ async function request(path: string, access?: Access, body?: unknown) {
 }
 
 export default function Teams() {
+  const [preview, setPreview] = useState<Preview>();
   const [team, setTeam] = useState<Team>();
   const [access, setAccess] = useState<Access>();
   const [saved, setSaved] = useState<Saved[]>([]);
@@ -152,8 +154,12 @@ export default function Teams() {
           </form>}
         </>}
         {team.boards.length === 0 && <p>No shared boards yet.</p>}
-        {team.boards.map(board => <article key={board.id}>
+        {team.boards.map(board => <div key={board.id}><article>
           <div><strong>{board.title}</strong><small>Version {board.version} · {new Date(board.updatedAt).toLocaleString()}</small></div>
+          {team.owner && <button onClick={() => run(async () => {
+            const items = await request("/exports/" + board.id, access);
+            setPreview({ ...items, board: board.id, title: board.title });
+          })}>Integrations</button>}
           {team.owner && <button onClick={() => run(async () => {
             await post("/save/" + board.id);
             await refresh();
@@ -164,7 +170,10 @@ export default function Teams() {
             setToken(board.id, token);
             location.assign("/board/" + board.id);
           })}>Open <ArrowUpRight size={15} /></button>
-        </article>)}
+        </article>
+        {preview?.board === board.id && <ExportPanel data={preview} close={() => setPreview(undefined)}
+          send={async draft => (await post("/exports/" + board.id, draft)).receipt} />}
+        </div>)}
         <h2><History size={19} /> Version history</h2>
         {!team.history.length && <p>Saved versions appear here. Restoring creates a new board.</p>}
         {team.history.map(item => <article key={item.id}>

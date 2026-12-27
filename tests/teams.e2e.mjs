@@ -58,6 +58,28 @@ try {
   assert.equal(await button(guest, "Save version").count(), 0);
   assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
   assert.equal((await fetch(base + "/boards", { method: "POST", headers: guestHeaders })).status, 403);
+  const exportsUrl = base + "/exports/" + board.id;
+  assert.equal((await fetch(exportsUrl, { headers: guestHeaders })).status, 403);
+  assert.equal((await fetch(exportsUrl, { headers: guestHeaders, method: "POST" })).status, 403);
+  const preview = await (await fetch(exportsUrl, { headers })).json();
+  assert.equal(preview.actions[0].title, "Interview users");
+  assert.ok(!preview.recap.includes(token));
+  const invalid = await fetch(exportsUrl, { headers, method: "POST",
+    body: JSON.stringify({ provider: "slack", destination: "unknown", title: "x", text: "test" }) });
+  assert.equal(invalid.status, 409);
+  const source = owner.getByRole("article").filter({ hasText: "Pilot study" }).filter({ has: button(owner, "Open") }).filter({ hasNotText: "Restored" });
+  await button(source, "Integrations").click();
+  await owner.getByLabel("Issue title").waitFor();
+  assert.equal(await owner.getByLabel("Issue title").inputValue(), "Interview users");
+  assert.ok(await button(owner, "Create GitHub issue").isDisabled());
+  await button(owner, "Jira").click();
+  assert.ok(await button(owner, "Create Jira issue").isDisabled());
+  await button(owner, "Slack").click();
+  assert.match(await owner.getByLabel("Export text").inputValue(), /Interview users/);
+  await button(owner, "Copy draft").click();
+  await owner.getByText("Copied.", { exact: true }).waitFor();
+  await button(owner, "Close preview").click();
+  console.log("PASS three owner-only integration previews, clipboard, and rejected destination");
   await button(guest, "Open").first().click();
   await guest.locator(".board-canvas").waitFor();
   owner.once("dialog", dialog => dialog.accept());

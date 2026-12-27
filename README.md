@@ -210,3 +210,21 @@ In the board menu, choose Workshop. Owners can run a 1–120 minute countdown an
 Open Teams from home and create a workspace. **Back up the private owner link.** Anyone with it can administer that workspace. Browser storage remembers links locally. Send the separate 7-day editor link to teammates. Revoking workspace invites blocks further workspace access with those links. Already issued editor board tokens last up to eight hours, and independent board invitations are unaffected.
 
 Owners can create boards or add boards they own. Save version captures the latest server-saved content. Restore copy creates a separate board, keeping the original intact. Versions include image references and depend on the original image storage. Board deletion does not erase saved workspace versions.
+
+### Workspace integrations
+
+In Teams, owners can preview a board’s saved actions, edit an issue draft or Slack recap, then send it explicitly. Copy draft works without a provider. No automatic forwarding or two-way sync runs. Check the destination before retrying an unconfirmed delivery.
+
+Set the API server's `WORKSPACE_INTEGRATIONS` secret to JSON keyed by the workspace UUID from the Teams URL. Omit unused connectors. Never put credentials in the browser build, source control or board text.
+
+```json
+{
+  "workspace-uuid": {
+    "github": { "repo": "org/project", "token": "repository-scoped-token" },
+    "jira": { "site": "example.atlassian.net", "email": "bot@example.org", "token": "api-token", "project": "APP", "issueType": "10001" },
+    "slack": { "channel": "C123456", "token": "bot-token" }
+  }
+}
+```
+
+Use [GitHub Issues write permission](https://docs.github.com/en/rest/issues/issues#create-an-issue), a [Jira Cloud service account and API token](https://developer.atlassian.com/cloud/jira/platform/basic-auth-for-rest-apis/) with [project issue creation permissions](https://developer.atlassian.com/cloud/jira/platform/rest/v3/api-group-issues/), and a [Slack bot](https://docs.slack.dev/reference/methods/chat.postMessage/) with chat:write in the destination channel. Only use this configuration on workspaces whose owners you trust to post under these credentials.

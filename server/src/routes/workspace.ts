@@ -1,3 +1,5 @@
+import { settings, destinations, deliver, type Destination } from "../services/connectors";
+import { readAction, recap } from "../shared/actions";
 import { randomBytes, randomUUID } from "node:crypto";
 import { Router, type Request, type Response, type RequestHandler } from "express";
 import mongoose from "mongoose";
@@ -101,6 +103,35 @@ workspaceRouter.post("/:id/restore/:snapshot", authorized(async (req, res, space
     title: ("Restored · " + found.title).slice(0, 100), elements: found.elements, workspace: space.id
   });
   res.status(201).json({ id: board.id });
+}));
+
+workspaceRouter.get("/:id/exports/:board", authorized(async (req, res, space) => {
+  const id = String(req.params.board);
+  if (!await BoardModel.exists({ id, workspace: space.id })) return res.sendStatus(404);
+  const board = await getBoard(id);
+  if (!board) return res.sendStatus(404);
+  const actions = board.elements.flatMap(el => readAction(el) ?? []);
+  res.json({ destinations: destinations(settings(space.id)), actions, recap: recap(board.title || "Board", actions) });
+}));
+
+workspaceRouter.post("/:id/exports/:board", rateLimiter({ max: 15, windowMs: 60_000 }), authorized(async (req, res, space) => {
+  const { provider, destination, title, text } = req.body ?? {};
+  if (!await BoardModel.exists({ id: String(req.params.board), workspace: space.id })) return res.sendStatus(404);
+  if (!["github", "jira", "slack"].includes(provider) ||
+      typeof title !== "string" || title.length > 200 || (provider !== "slack" && !title.trim()) ||
+      typeof text !== "string" || !text.trim() || text.length > 3000) {
+    return res.status(400).json({ error: "Review the title and message length." });
+  }
+  const config = settings(space.id);
+  if (!destination || destinations(config)[provider as Destination] !== destination) {
+    return res.status(409).json({ error: "Destination unavailable or changed. Reopen Integrations." });
+  }
+  try {
+    const receipt = await deliver(config, provider, title, text);
+    res.json({ receipt });
+  } catch {
+    res.status(502).json({ error: "Delivery unconfirmed. Check the destination before retrying." });
+  }
 }));
 
 workspaceRouter.use((error: unknown, _req: Request, res: Response, _next: unknown) => {

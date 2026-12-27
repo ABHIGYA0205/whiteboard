@@ -18,3 +18,7 @@
 .root button.primary { background: #5c54ce; color: white; }
 .root button:hover { border-color: var(--workspace-accent-text); }
 .root button:disabled { opacity: .6; cursor: default; }
+.export { border: 1px solid var(--accent); background: var(--card-bg); padding: 18px; border-radius: 16px; overflow-wrap: anywhere; }
+.export h2 { margin-top: 0; }
+.export :is(input, textarea, select) { display: block; width: 100%; margin: 10px 0; }
+.export .actions { margin-bottom: 14px; }
