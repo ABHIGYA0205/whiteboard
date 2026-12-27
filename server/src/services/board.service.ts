@@ -166,7 +166,7 @@ export async function claimBoard(id: string): Promise<{ ownerToken: string; boar
     const claimed = await BoardModel.findOneAndUpdate(
       { id, ownerId: existing.ownerId ?? null },
       { $set: { ownerId } },
-      { new: true }
+      { returnDocument: "after" }
     ).lean();
     if (!claimed) throw new Error("ALREADY_CLAIMED");
     return { ownerToken, board: toBoardDocument(claimed) };
@@ -277,7 +277,7 @@ async function writeBoard(
         const updated = await BoardModel.findOneAndUpdate(
           { id, version: existing.version },
           { $set: getChanges(existing), $inc: { version: 1 } },
-          { new: true, runValidators: true }
+          { returnDocument: "after", runValidators: true }
         ).lean();
         if (updated) return toBoardDocument(updated);
       }
