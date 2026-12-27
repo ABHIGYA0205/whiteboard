@@ -196,3 +196,7 @@ With the local client and MongoDB-backed API running, use `node tests/workspace.
 With the development client and an isolated MongoDB-backed API running, use `node tests/multi-editor.e2e.mjs` to exercise concurrent browser editing, persistence, reconnect, and share roles. Set `BASE_URL` and `API_URL` if using different ports.
 
 For a production server, set `NODE_ENV=production`, a stable random `BOARD_SECRET`, `MONGO_URI`, and the deployed web origins in `CLIENT_ORIGIN` (comma-separated, with the public invite-link origin first). Check `/health/ready` for MongoDB readiness. All running API servers require MongoDB. During startup the client waits for readiness before creating a board. During outages the API returns a storage error so clients can retry unsaved edits. Only isolated unit tests use in-memory boards.
+
+### AI meeting summaries
+
+Open Actions → AI summary. Add a transcript if you have one, then generate and review the editable draft. The [browser Summarizer API](https://developer.chrome.com/docs/ai/summarizer-api) runs locally when supported. A model download may be necessary. Generation uses the first 12,000 characters of combined notes and board text. If unavailable, the labeled outline shows the first eight unique lines. Both paths append the complete checklist directly from the board.

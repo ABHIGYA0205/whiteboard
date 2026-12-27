@@ -84,6 +84,23 @@ try {
   await owner.getByText("1 of 2 done").waitFor();
   await owner.getByRole("searchbox").fill("Sam");
   assert.ok(await check(owner).isChecked());
+  await owner.evaluate(() => Object.defineProperty(window, "Summarizer", {
+    configurable: true, value: { availability: async () => "available", create: async () => ({
+      summarize: async text => "Highlights " + text, destroy() {}
+    }) }
+  }));
+  await button(owner, "AI summary").click();
+  await owner.getByLabel("Meeting notes").fill("Approve the release");
+  await button(owner, "Generate summary").click();
+  await owner.getByText(/On-device AI draft/).waitFor();
+  const draft = await owner.getByLabel("Meeting summary").inputValue();
+  assert.match(draft, /Highlights Approve the release/);
+  assert.match(draft, /Sam · Due 2027-04-12/);
+  await owner.evaluate(() => Object.defineProperty(window, "Summarizer", { value: undefined }));
+  await button(owner, "Generate summary").click();
+  await owner.getByText(/Local outline/).waitFor();
+  assert.ok(!(await owner.getByLabel("Meeting summary").inputValue()).includes("Highlights"));
+  console.log("PASS browser AI contract, exact action details and unavailable model fallback");
   await owner.keyboard.press("Escape");
   await owner.locator("dialog").waitFor({ state: "hidden" });
   assert.deepEqual(errors, []);

@@ -6,9 +6,10 @@ import type { WhiteboardElement } from "@shared/types";
 import { useBoardStore } from "@/store/boardStore";
 import { actionText, readAction, recap, type Action } from "@/lib/actions";
 import { getNormalizedBounds } from "../Canvas/drawingUtils";
+import { MeetingSummary } from "./MeetingSummary";
 import styles from "./BoardOrganizer.module.css";
 
-type Mode = "actions" | "find";
+type Mode = "actions" | "find" | "summary";
 type Props = {
   initial: Mode;
   title: string;
@@ -153,9 +154,11 @@ export function BoardOrganizer({ initial, title, readOnly, onClose, onChange, on
         ) : (
           <>
             <nav aria-label="Organizer views">
-              <button aria-pressed={!find} onClick={() => switchMode("actions")}><ListChecks size={17} /> Action items</button>
+              <button aria-pressed={mode === "actions"} onClick={() => switchMode("actions")}><ListChecks size={17} /> Action items</button>
               <button aria-pressed={find} onClick={() => switchMode("find")}><Search size={15} /> Find on board</button>
+              <button aria-pressed={mode === "summary"} onClick={() => switchMode("summary")}>AI summary</button>
             </nav>
+            {mode === "summary" ? <MeetingSummary title={title} /> : <>
             {!find && <section className={styles.summary}>
               <strong>{done} of {actions.length} done</strong>
               <progress aria-label="Action progress" value={done} max={actions.length || 1} />
@@ -198,6 +201,7 @@ export function BoardOrganizer({ initial, title, readOnly, onClose, onChange, on
                 <Plus size={16} /> New action
               </button>}
             </footer>}
+            </>}
           </>
         )}
         {message && <small role="status">{message}</small>}
