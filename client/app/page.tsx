@@ -131,6 +131,7 @@ export default function HomePage() {
           <div className={styles.headerInner}>
             <Link href="/" className={styles.brand}><CanvasFlowLogo size={30} /> Canvas Flow</Link>
             <nav aria-label="Workspace">
+              <Link href="/teams">Teams</Link>
               <a href="#recent">Recent</a>
               <a href="#templates">Templates</a>
             </nav>

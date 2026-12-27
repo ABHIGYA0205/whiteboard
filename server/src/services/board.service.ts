@@ -83,7 +83,7 @@ function toBoardDocument(doc: any): BoardDocument {
 export async function createBoard(
   id: string = randomUUID(),
   ownerId?: string,
-  { title, elements = [] }: Pick<BoardDocument, "title"> & { elements?: WhiteboardElement[] } = {}
+  { title, elements = [], workspace }: Pick<BoardDocument, "title"> & { workspace?: string; elements?: WhiteboardElement[] } = {}
 ): Promise<BoardDocument & { ownerToken?: string }> {
   if (!isMongoConnected()) allowMemoryFallback();
   let ownerToken: string | undefined;
@@ -105,6 +105,7 @@ export async function createBoard(
       const board = await BoardModel.create({
         id,
         version: 0,
+        workspace,
         title,
         ownerId: effectiveOwnerId,
         elements: sanitized

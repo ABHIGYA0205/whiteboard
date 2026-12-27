@@ -3,6 +3,7 @@ import express from "express";
 import http from "http";
 import mongoose from "mongoose";
 import { Server } from "socket.io";
+import { workspaceRouter } from "./routes/workspace";
 import { boardRouter } from "./routes/board";
 import { aiRouter } from "./routes/ai";
 import { registerBoardSocket } from "./sockets/board.socket";
@@ -74,6 +75,7 @@ async function start() {
   // Allow an 8 MB image to reach the handler after base64 encoding.
   app.use(express.json({ limit: "12mb" }));
 
+  app.use("/workspaces", workspaceRouter);
   app.use("/board", boardRouter);
   app.use("/ai", aiRouter);
 

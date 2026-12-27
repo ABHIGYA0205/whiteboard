@@ -513,3 +513,5 @@
   .invite p, .invite button { grid-area: auto; }
   .invite input, .invite button { min-height: 44px; }
 }
+
+@media (max-width: 490px) { .header .brand { font-size: 0; gap: 0; } .headerInner { gap: 5px; } }

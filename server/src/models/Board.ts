@@ -46,6 +46,7 @@ const boardSchema = new Schema(
     id: { type: String, required: true, unique: true, index: true },
     version: { type: Number, default: 0, required: true },
     title: { type: String, default: "Untitled Board" },
+    workspace: { type: String, index: true },
     ownerId: { type: String },
     shareToken: { type: String },
     backgroundColor: { type: String, default: "" },

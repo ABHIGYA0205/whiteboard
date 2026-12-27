@@ -204,3 +204,9 @@ Open Actions → AI summary. Add a transcript if you have one, then generate and
 ### Live workshops
 
 In the board menu, choose Workshop. Owners can run a 1–120 minute countdown and a single-choice poll. Owners and editors can change their votes, viewers can watch, and everyone sees totals. A tab keeps its ballot across reloads. This is informal voting, with no identity verification. The server keeps live sessions in memory until restart or two minutes after the last participant leaves. Use a single API instance for shared live state.
+
+### Teams and history
+
+Open Teams from home and create a workspace. **Back up the private owner link.** Anyone with it can administer that workspace. Browser storage remembers links locally. Send the separate 7-day editor link to teammates. Revoking workspace invites blocks further workspace access with those links. Already issued editor board tokens last up to eight hours, and independent board invitations are unaffected.
+
+Owners can create boards or add boards they own. Save version captures the latest server-saved content. Restore copy creates a separate board, keeping the original intact. Versions include image references and depend on the original image storage. Board deletion does not erase saved workspace versions.

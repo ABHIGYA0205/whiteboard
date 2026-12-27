@@ -1,0 +1,20 @@
+.root { max-width: 940px; margin: auto; padding: 32px clamp(16px,4vw,46px) 80px; color: var(--fg); }
+.root :is(header, article, form, h1, h2, a, button), .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.root header { justify-content: space-between; margin-bottom: 52px; }
+.root a { color: var(--workspace-accent-text); font-size: 14px; text-decoration: none; }
+.root h1 { letter-spacing: -.04em; overflow-wrap: anywhere; }
+.root h2 { margin-top: 38px; font-size: 19px; }
+.root fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.root p, .root small { display: block; margin: 6px 0 14px; color: var(--muted); line-height: 1.5; overflow-wrap: anywhere; }
+.root p[role=alert] { color: var(--workspace-error-text); }
+.root p[role=status] { color: var(--workspace-accent-text); }
+.root article { margin: 10px 0; padding: 18px; border-radius: 16px; background: var(--card-bg); border: 1px solid var(--card-border); }
+.root article > :first-child { margin-right: auto; max-width: 100%; overflow-wrap: anywhere; }
+.root article small { margin-bottom: 0; }
+.root form { margin: 16px 0; }
+.root :is(input, select, textarea, button) { border-radius: 10px; padding: 11px 14px; color: var(--text); background: var(--panel-bg); border: 1px solid var(--panel-border); font: inherit; min-width: 0; max-width: 100%; }
+.root :is(input, select, textarea) { flex: 1 1 240px; }
+.root button { font-size: 14px; font-weight: 550; }
+.root button.primary { background: #5c54ce; color: white; }
+.root button:hover { border-color: var(--workspace-accent-text); }
+.root button:disabled { opacity: .6; cursor: default; }
