@@ -2,7 +2,10 @@
 
 import { TOOL_OPTIONS } from "@/components/Canvas/tools";
 import { exportSketchForAi, getNormalizedBounds } from "@/components/Canvas/drawingUtils";
-import { uploadImage, resolveImageUrl } from "@/lib/api";
+import { resolveImageUrl } from "@/lib/api";
+import { createImageElement } from "@/lib/insertImage";
+import { newId } from "@/lib/id";
+import { viewportCenter } from "@/lib/viewport";
 import { pickSketchElements } from "@/lib/sketchSelection";
 import { useBoardStore } from "@/store/boardStore";
 import { useState, useEffect, useRef } from "react";
@@ -124,67 +127,23 @@ export function Toolbar({ collaboration, onOpenTemplates, onOpenAiDiagram, isVie
 
   const isToolDisabled = (toolId: string) => isViewer && toolId !== "select" && toolId !== "pan";
 
-  const handleImageFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file || isViewer || isLocked) return;
 
     setImageError(null);
-    if (file.size > 8 * 1024 * 1024) {
-      setImageError("Choose an image smaller than 8 MB.");
-      return;
-    }
-
-    const reader = new FileReader();
-    reader.onerror = () => setImageError("Could not read the image.");
-    reader.onload = async () => {
-      const dataUrl = reader.result;
-      if (typeof dataUrl !== "string") return;
-
-      const image = new Image();
-      image.src = dataUrl;
-      try {
-        await image.decode();
-      } catch {
-        setImageError("Could not open this image. Choose a PNG, JPEG, WebP, GIF, or SVG file.");
-        return;
-      }
-
-      let finalUrl = dataUrl;
-      try {
-        finalUrl = (await uploadImage(dataUrl)).url;
-      } catch (error) {
-        const status = (error as { status?: number })?.status;
-        if (status && status < 500) {
-          setImageError(error instanceof Error ? error.message : "Could not upload the image.");
-          return;
-        }
-        // Keep the image on the canvas if offline. Autosave uploads it after reconnect.
-      }
-
+    try {
+      const element = await createImageElement(file, viewportCenter(useBoardStore.getState().viewport));
       const state = useBoardStore.getState();
       if (state.isLocked) return;
-      const { viewport } = state;
-      const scale = Math.min(320 / image.naturalWidth, 240 / image.naturalHeight);
-      const imageElement: WhiteboardElement = {
-        id: crypto.randomUUID(),
-        type: "image",
-        x: -viewport.x / viewport.zoom + 150,
-        y: -viewport.y / viewport.zoom + 150,
-        width: image.naturalWidth * scale,
-        height: image.naturalHeight * scale,
-        strokeColor: "#ffffff",
-        strokeWidth: 1,
-        imageUrl: finalUrl,
-        points: []
-      };
-
-      commitElements([...state.elements, imageElement]);
-      collaboration?.emitDraw(imageElement);
+      commitElements([...state.elements, element]);
+      collaboration?.emitDraw(element);
       setTool("select");
-      selectElement(imageElement.id);
-    };
-    reader.readAsDataURL(file);
+      selectElement(element.id);
+    } catch (error) {
+      setImageError(error instanceof Error ? error.message : "Could not add the image.");
+    }
   };
 
   const handleEnhance = () => {
@@ -296,7 +255,7 @@ export function Toolbar({ collaboration, onOpenTemplates, onOpenAiDiagram, isVie
     const finalImageUrl = resolveImageUrl(imageUrl);
 
     const imgEl: WhiteboardElement = {
-      id: crypto.randomUUID(),
+      id: newId(),
       type: "image",
       x: originX,
       y: originY,
@@ -320,6 +279,7 @@ export function Toolbar({ collaboration, onOpenTemplates, onOpenAiDiagram, isVie
     <>
       <input
         type="file"
+        id="board-image-input"
         ref={imageInputRef}
         style={{ display: "none" }}
         accept="image/*"

@@ -8,6 +8,7 @@ import { workspaceRouter } from "./routes/workspace";
 import { boardRouter } from "./routes/board";
 import { aiRouter } from "./routes/ai";
 import { registerBoardSocket } from "./sockets/board.socket";
+import { finishBoardWrites } from "./services/board.service";
 import { env } from "./utils/env";
 import {
   getUploadsDir,
@@ -32,6 +33,8 @@ async function start() {
 
   const app = express();
   app.disable("x-powered-by");
+  // Behind a proxy every visitor has the proxy's address, and they would all share one rate limit.
+  app.set("trust proxy", env.trustProxy);
 
   const isAllowedOrigin = (origin: string | undefined) => {
     if (!origin || env.clientOrigins.includes(origin)) return true;
@@ -56,7 +59,8 @@ async function start() {
   app.use((_req, res, next) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("X-Frame-Options", "SAMEORIGIN");
-    res.setHeader("X-XSS-Protection", "1; mode=block");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    if (process.env.NODE_ENV === "production") res.setHeader("Strict-Transport-Security", "max-age=15552000");
     next();
   });
 
@@ -104,7 +108,8 @@ async function start() {
       }
       response.json({ ready: true, mongo: "connected" });
     } catch (err: any) {
-      response.status(503).json({ ready: false, mongo: err?.message || "ping failed" });
+      console.warn("MongoDB ping failed:", err?.message || err);
+      response.status(503).json({ ready: false, mongo: "ping failed" });
     }
   });
 
@@ -127,9 +132,12 @@ async function start() {
       });
       return;
     }
-    res.status(err?.status || 500).json({
-      error: err?.message || "Internal server error",
-      code: err?.code || "INTERNAL_ERROR"
+    const status = err?.status || 500;
+    if (status >= 500) console.error("Request failed:", err);
+    res.status(status).json({
+      // The message of an unexpected error can name hosts and paths, so it only goes to the log.
+      error: status < 500 && err?.message ? err.message : "Internal server error",
+      code: status < 500 && err?.code ? err.code : "INTERNAL_ERROR"
     });
   });
 
@@ -160,6 +168,23 @@ async function start() {
     }
     process.exit(1);
   });
+
+  // A deploy or restart sends SIGTERM. Finish the saves that were already accepted before leaving.
+  let isStopping = false;
+  const stop = (signal: string) => {
+    if (isStopping) return;
+    isStopping = true;
+    console.log(`${signal} received. Finishing open requests.`);
+    setTimeout(() => process.exit(1), 10_000).unref();
+    // Also closes the HTTP server. Clients reconnect to the next instance by themselves.
+    void io.close()
+      .then(finishBoardWrites)
+      .then(() => mongoose.disconnect())
+      .then(() => process.exit(0), () => process.exit(1));
+    server.closeIdleConnections();
+  };
+  process.on("SIGTERM", () => stop("SIGTERM"));
+  process.on("SIGINT", () => stop("SIGINT"));
 
   server.listen(env.port, process.env.HOST || "0.0.0.0", () => {
     console.log(`Server listening on http://localhost:${env.port}`);

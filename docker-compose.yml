@@ -25,6 +25,7 @@ services:
       MONGO_URI: mongodb://mongo:27017/whiteboard
       CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:3000,http://localhost:3001}
       BOARD_SECRET: ${BOARD_SECRET:?Set BOARD_SECRET in the Compose .env file}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
       POLLINATIONS_API_KEY: ${POLLINATIONS_API_KEY:-}
       WORKSPACE_INTEGRATIONS: ${WORKSPACE_INTEGRATIONS:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}

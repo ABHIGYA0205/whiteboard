@@ -2,11 +2,18 @@
 
 import { CursorLayer } from "@/components/Cursor";
 import { useCanvas } from "@/hooks/useCanvas";
-import { uploadImage, resolveImageUrl } from "@/lib/api";
+import { isOutsideBoard, parseElements, serializeElements } from "@/lib/boardClipboard";
+import { createImageElement } from "@/lib/insertImage";
+import { canvasSize, viewportCenter } from "@/lib/viewport";
 import { useBoardStore } from "@/store/boardStore";
-import { BOARD_TEXT_FONT, getNormalizedBounds, getContrastStrokeColor } from "@/components/Canvas/drawingUtils";
-import type { CursorPosition, WhiteboardElement } from "@shared/types";
-import { useEffect, useRef } from "react";
+import {
+  canHoldText, createElement, elementIntersectsBox, getCombinedBounds, getContrastStrokeColor, getNormalizedBounds,
+  wrapShapeText
+} from "@/components/Canvas/drawingUtils";
+import { BOARD_TEXT_FONT, NOTE_FONT } from "@/components/Canvas/textLayout";
+import { MAX_TEXT_LENGTH } from "@shared/validate";
+import type { CursorPosition, Point, WhiteboardElement } from "@shared/types";
+import { useEffect, useRef, useState } from "react";
 
 type CollaborationApi = {
   emitDraw: (element: WhiteboardElement) => void;
@@ -95,116 +102,129 @@ export function Canvas({ collaboration }: CanvasProps) {
       return x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height;
     });
 
-    if (
-      clickedElement &&
-      (clickedElement.type === "text" ||
-        clickedElement.type === "sticky" ||
-        clickedElement.type === "rectangle" ||
-        clickedElement.type === "circle")
-    ) {
+    if (clickedElement && canHoldText(clickedElement)) {
       setEditingElementId(clickedElement.id);
     }
   };
 
-  // F1.4: Drag and drop image file onto canvas
-  const handleDrop = async (event: React.DragEvent<HTMLDivElement>) => {
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 6000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  const insertElement = (element: WhiteboardElement) => {
+    const state = useBoardStore.getState();
+    if (state.isLocked) return;
+    commitElements([...state.elements, element]);
+    collaboration.emitDraw(element);
+    state.setTool("select");
+    state.selectElement(element.id);
+  };
+
+  const insertImage = async (file: File, center: Point) => {
+    setNotice(null);
+    try {
+      insertElement(await createImageElement(file, center));
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Could not add the image.");
+    }
+  };
+
+  const handleDrop = (event: React.DragEvent<HTMLDivElement>) => {
     event.preventDefault();
     if (useBoardStore.getState().isLocked) return;
     const file = event.dataTransfer.files?.[0];
-    if (!file || !file.type.startsWith("image/")) return;
-
-    const rect = canvasRef.current?.getBoundingClientRect();
-    const dropX = rect ? (event.clientX - rect.left - viewport.x) / viewport.zoom : 100;
-    const dropY = rect ? (event.clientY - rect.top - viewport.y) / viewport.zoom : 100;
-
-    const reader = new FileReader();
-    reader.onload = async (e) => {
-      const dataUrl = e.target?.result as string;
-      if (!dataUrl) return;
-
-      let finalUrl = dataUrl;
-      try {
-        const uploadRes = await uploadImage(dataUrl);
-        if (uploadRes?.url) {
-          finalUrl = resolveImageUrl(uploadRes.url);
-        }
-      } catch {
-        // Fallback to dataUrl
-      }
-
-      const imgEl: WhiteboardElement = {
-        id: crypto.randomUUID(),
-        type: "image",
-        x: dropX - 150,
-        y: dropY - 120,
-        width: 300,
-        height: 240,
-        strokeColor: "#ffffff",
-        strokeWidth: 1,
-        imageUrl: finalUrl,
-        points: []
-      };
-
-      const nextElements = [...useBoardStore.getState().elements, imgEl];
-      commitElements(nextElements);
-      collaboration.emitDraw(imgEl);
-    };
-    reader.readAsDataURL(file);
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setNotice("Only images can be dropped on the board. To open a board file, use the menu.");
+      return;
+    }
+    const rect = event.currentTarget.getBoundingClientRect();
+    void insertImage(file, {
+      x: (event.clientX - rect.left - viewport.x) / viewport.zoom,
+      y: (event.clientY - rect.top - viewport.y) / viewport.zoom
+    });
   };
 
-  // F1.4: Clipboard paste image directly from clipboard
-  useEffect(() => {
-    const handlePaste = async (event: ClipboardEvent) => {
-      if (useBoardStore.getState().isLocked) return;
-      const items = event.clipboardData?.items;
-      if (!items) return;
-
-      for (const item of Array.from(items)) {
-        if (item.type.startsWith("image/")) {
-          const file = item.getAsFile();
-          if (!file) continue;
-
-          const reader = new FileReader();
-          reader.onload = async (e) => {
-            const dataUrl = e.target?.result as string;
-            if (!dataUrl) return;
-
-            let finalUrl = dataUrl;
-            try {
-              const res = await uploadImage(dataUrl);
-              if (res?.url) {
-                finalUrl = resolveImageUrl(res.url);
-              }
-            } catch {
-              // fallback
-            }
-
-            const imgEl: WhiteboardElement = {
-              id: crypto.randomUUID(),
-              type: "image",
-              x: -viewport.x / viewport.zoom + 200,
-              y: -viewport.y / viewport.zoom + 200,
-              width: 300,
-              height: 240,
-              strokeColor: "#ffffff",
-              strokeWidth: 1,
-              imageUrl: finalUrl,
-              points: []
-            };
-
-            const nextElements = [...useBoardStore.getState().elements, imgEl];
-            commitElements(nextElements);
-            collaboration.emitDraw(imgEl);
-          };
-          reader.readAsDataURL(file);
-          break;
-        }
+  // Copy, cut and paste use the browser's own clipboard events. They also work from the browser's
+  // Edit menu, and they are the only way to receive an image or elements from another board.
+  const lastPaste = useRef({ text: "", count: 0 });
+  const clipboardHandlers = useRef<{ copy: (event: ClipboardEvent) => void; paste: (event: ClipboardEvent) => void } | null>(null);
+  clipboardHandlers.current = {
+    copy(event) {
+      const state = useBoardStore.getState();
+      const isCut = event.type === "cut";
+      if (isOutsideBoard(event.target) || state.selectedElementIds.length === 0 || (isCut && state.isLocked)) return;
+      // The user selected text on the page: leave the browser to copy it.
+      if (window.getSelection()?.toString()) return;
+      state.copySelected();
+      event.preventDefault();
+      event.clipboardData?.setData("text/plain", serializeElements(useBoardStore.getState().clipboard));
+      lastPaste.current = { text: "", count: 0 };
+      if (isCut) {
+        const remaining = state.deleteSelected();
+        if (remaining) collaboration.emitReplace?.(remaining);
       }
-    };
+    },
+    paste(event) {
+      const state = useBoardStore.getState();
+      if (isOutsideBoard(event.target) || state.isLocked || !event.clipboardData) return;
+      const image = Array.from(event.clipboardData.files).find((file) => file.type.startsWith("image/"));
+      if (image) {
+        event.preventDefault();
+        void insertImage(image, viewportCenter(state.viewport));
+        return;
+      }
 
-    window.addEventListener("paste", handlePaste);
-    return () => window.removeEventListener("paste", handlePaste);
-  }, [collaboration, commitElements, viewport]);
+      const text = event.clipboardData.getData("text/plain");
+      const elements = parseElements(text) ?? (text.trim() ? null : state.clipboard);
+      if (elements) {
+        const bounds = getCombinedBounds(elements);
+        if (!bounds) return;
+        event.preventDefault();
+        const count = lastPaste.current.text === text ? lastPaste.current.count + 1 : 1;
+        lastPaste.current = { text, count };
+        const offset = { x: 20 * count, y: 20 * count };
+        const { width, height } = canvasSize();
+        const { x, y, zoom } = state.viewport;
+        const isInView = elements.some((element) => elementIntersectsBox(element, {
+          x: -x / zoom - offset.x, y: -y / zoom - offset.y, width: width / zoom, height: height / zoom
+        }));
+        if (!isInView) {
+          const center = viewportCenter(state.viewport);
+          offset.x = center.x - bounds.x - bounds.width / 2;
+          offset.y = center.y - bounds.y - bounds.height / 2;
+        }
+        const next = state.paste(offset, elements);
+        state.setTool("select");
+        if (next) collaboration.emitReplace?.(next);
+        return;
+      }
+
+      event.preventDefault();
+      const center = viewportCenter(state.viewport);
+      const element = updateElementText(
+        createElement("text", center, state.strokeColor, state.strokeWidth),
+        text.replace(/\r\n?/g, "\n").trimEnd().slice(0, MAX_TEXT_LENGTH)
+      );
+      insertElement({ ...element, x: center.x - element.width / 2, y: center.y - element.height / 2 });
+    }
+  };
+
+  useEffect(() => {
+    const copy = (event: ClipboardEvent) => clipboardHandlers.current?.copy(event);
+    const paste = (event: ClipboardEvent) => clipboardHandlers.current?.paste(event);
+    window.addEventListener("copy", copy);
+    window.addEventListener("cut", copy);
+    window.addEventListener("paste", paste);
+    return () => {
+      window.removeEventListener("copy", copy);
+      window.removeEventListener("cut", copy);
+      window.removeEventListener("paste", paste);
+    };
+  }, []);
 
   let editorStyle: React.CSSProperties | undefined;
   if (editingElement) {
@@ -214,7 +234,9 @@ export function Canvas({ collaboration }: CanvasProps) {
     const centered = !isText && !isSticky;
     const fontSize = (editingElement.fontSize || (isSticky ? 18 : isText ? 24 : 16)) * viewport.zoom;
     const lineHeight = fontSize * (isText ? 1.2 : 1.3);
-    const lineCount = (editingElement.text || "").split("\n").length;
+    const lineCount = centered
+      ? wrapShapeText(editingElement.text || "", bounds.width, editingElement.fontSize || 16).length
+      : (editingElement.text || "").split("\n").length;
     const inset = (isSticky ? 16 : centered ? 8 : 0) * viewport.zoom;
     const height = isSticky ? Math.max(lineHeight, bounds.height * viewport.zoom - inset * 2) : lineCount * lineHeight;
     editorStyle = {
@@ -222,7 +244,8 @@ export function Canvas({ collaboration }: CanvasProps) {
       top: bounds.y * viewport.zoom + viewport.y + (centered ? (bounds.height * viewport.zoom - height) / 2 : inset),
       width: Math.max(12, bounds.width * viewport.zoom - inset * 2 + (isText ? fontSize : 0)),
       height: Math.max(12, height),
-      fontFamily: BOARD_TEXT_FONT,
+      fontFamily: isText ? BOARD_TEXT_FONT : NOTE_FONT,
+      fontWeight: centered ? 600 : 400,
       fontSize,
       lineHeight: `${lineHeight}px`,
       textAlign: centered ? "center" : "left",
@@ -255,6 +278,7 @@ export function Canvas({ collaboration }: CanvasProps) {
         role="region"
       />
       <CursorLayer />
+      {notice && <div className="status-banner" role="alert">{notice}</div>}
 
       {editingElement && (
         <textarea
@@ -280,6 +304,7 @@ export function Canvas({ collaboration }: CanvasProps) {
               e.currentTarget.blur();
             }
           }}
+          maxLength={MAX_TEXT_LENGTH}
           defaultValue={editingElement.text}
           style={editorStyle}
         />

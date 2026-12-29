@@ -9,7 +9,6 @@ import {
   FolderOpen,
   Save,
   Download,
-  HelpCircle,
   RotateCcw,
   Sun,
   Moon,
@@ -25,9 +24,11 @@ import {
 } from "lucide-react";
 import { useBoardStore } from "@/store/boardStore";
 import { CanvasFlowLogo } from "@/components/Common/CanvasFlowLogo";
-import { exportToSvg, exportSelectionToImage } from "@/components/Canvas/drawingUtils";
+import { exportSelectionToImage } from "@/components/Canvas/drawingUtils";
+import { exportToSvg } from "@/components/Canvas/svgExport";
 
 import { createBoard } from "@/lib/api";
+import { isOutsideBoard } from "@/lib/boardClipboard";
 import { readBoardSnapshot } from "@/lib/boardSnapshot";
 import { clearRecentBoards, readRecentBoards, rememberRecentBoard, removeRecentBoard, type RecentBoard } from "@/lib/recentBoards";
 
@@ -56,9 +57,11 @@ export function Sidebar({ boardId, boardTitle, mobileTitleEditor, saveStatus, is
   const [recentBoards, setRecentBoards] = useState<RecentBoard[]>([]);
   const [isImporting, setIsImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (isOpen) setRecentBoards(readRecentBoards());
+    else setExportNotice(null);
   }, [isOpen]);
 
   // Close menu on click/touch outside on the board
@@ -115,59 +118,57 @@ export function Sidebar({ boardId, boardTitle, mobileTitleEditor, saveStatus, is
     }
   };
 
-  const handleSaveTo = () => {
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(elements, null, 2));
-    const downloadAnchorNode = document.createElement('a');
-    downloadAnchorNode.setAttribute("href", dataStr);
-    downloadAnchorNode.setAttribute("download", `whiteboard-${boardId.slice(0, 8)}.json`);
-    document.body.appendChild(downloadAnchorNode);
-    downloadAnchorNode.click();
-    downloadAnchorNode.remove();
+  const download = (href: string, extension: string) => {
+    const link = document.createElement("a");
+    link.download = `whiteboard-${boardId.slice(0, 8)}.${extension}`;
+    link.href = href;
+    link.click();
+  };
+
+  const downloadFile = (content: string, type: string, extension: string) => {
+    const url = URL.createObjectURL(new Blob([content], { type }));
+    download(url, extension);
+    // Some browsers read the file after the click returns.
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
     setIsOpen(false);
   };
 
-  // P2-1: Export content bounds without UI chrome
+  const handleSaveTo = () => downloadFile(JSON.stringify(elements, null, 2), "application/json", "json");
+
   const handleExport = () => {
-    setIsOpen(false);
-    const bg = theme === "dark" ? "#010409" : "#f8fafc";
-    const dataUrl = exportSelectionToImage(elements, bg);
-    if (dataUrl) {
-      const link = document.createElement("a");
-      link.download = `whiteboard-${boardId.slice(0, 8)}.png`;
-      link.href = dataUrl;
-      link.click();
+    setExportNotice(null);
+    if (elements.length === 0) {
+      setExportNotice("There is nothing on the board to export yet.");
       return;
     }
-
-    // Fallback if empty canvas
-    const canvas = document.querySelector(".board-canvas") as HTMLCanvasElement;
-    if (!canvas) return;
-    const tempCanvas = document.createElement("canvas");
-    tempCanvas.width = canvas.width;
-    tempCanvas.height = canvas.height;
-    const ctx = tempCanvas.getContext("2d");
-    if (!ctx) return;
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
-    const link = document.createElement("a");
-    link.download = `whiteboard-${boardId.slice(0, 8)}.png`;
-    link.href = tempCanvas.toDataURL("image/png");
-    link.click();
-  };
-
-  // F1.11: Vector SVG Export
-  const handleExportSvg = () => {
-    const bg = theme === "dark" ? "#010409" : "#ffffff";
-    const svgStr = exportToSvg(elements, bg);
-    const blob = new Blob([svgStr], { type: "image/svg+xml;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.download = `whiteboard-${boardId.slice(0, 8)}.svg`;
-    link.href = url;
-    link.click();
-    URL.revokeObjectURL(url);
+    const image = exportSelectionToImage(elements, theme, theme === "dark" ? "#010409" : "#f8fafc");
+    if (!image) {
+      setExportNotice("Could not create the image. Try SVG instead.");
+      return;
+    }
+    download(image.dataUrl, "png");
+    if (image.omittedImages) {
+      setExportNotice("Exported without the pictures: their site does not allow copying them.");
+      return;
+    }
     setIsOpen(false);
   };
+
+  const handleExportSvg = () =>
+    downloadFile(exportToSvg(elements, theme, theme === "dark" ? "#010409" : "#ffffff"), "image/svg+xml;charset=utf-8", "svg");
+
+  const exportImage = useRef(handleExport);
+  exportImage.current = handleExport;
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || event.key.toLowerCase() !== "e" || isOutsideBoard(event.target)) return;
+      event.preventDefault();
+      setIsOpen(true);
+      exportImage.current();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   return (
     <>
@@ -274,8 +275,9 @@ export function Sidebar({ boardId, boardTitle, mobileTitleEditor, saveStatus, is
             <Download size={16} />
             <span>Export image...</span>
           </div>
-          <span className="menu-item-shortcut">Cmd+Shift+E</span>
+          <span className="menu-item-shortcut">Cmd/Ctrl+Shift+E</span>
         </button>
+        {exportNotice && <p className="menu-item" role="alert">{exportNotice}</p>}
         <button className="menu-item" onClick={handleExportSvg} aria-label="Export canvas to vector SVG">
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
             <FileCode size={16} />

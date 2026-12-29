@@ -162,6 +162,9 @@ const cleanupInterval = setInterval(() => {
       jobs.delete(id);
     }
   }
+  for (const [ip, timestamps] of ipRateLimit) {
+    if (timestamps.every((at) => now - at >= 60 * 1000)) ipRateLimit.delete(ip);
+  }
 }, 60 * 1000);
 cleanupInterval.unref();
 

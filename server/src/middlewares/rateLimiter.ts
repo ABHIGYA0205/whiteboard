@@ -17,7 +17,7 @@ export function rateLimiter(options: RateLimiterOptions) {
         ipStore.delete(ip);
       }
     }
-  }, options.windowMs * 2);
+  }, options.windowMs * 2).unref();
 
   return (req: Request, res: Response, next: NextFunction) => {
     const ip = req.ip || req.socket.remoteAddress || "anonymous";

@@ -4,10 +4,12 @@ import type {
   WhiteboardElement
 } from "@shared/types";
 import { resolveImageUrl } from "@/lib/api";
+import { newId } from "@/lib/id";
 import { sketchInkColor } from "@/lib/sketchInk";
+import { isRough, tracePencil, traceRough } from "./strokePath";
+import { BOARD_TEXT_FONT, NOTE_FONT, textMeasurer, wrapText } from "./textLayout";
 
 const HANDLE_SIZE = 6;
-export const BOARD_TEXT_FONT = '"Avenir Next", "Segoe UI", sans-serif';
 
 // Module-level cache so loaded images persist across render cycles
 const imageCache = new Map<string, HTMLImageElement>();
@@ -18,7 +20,46 @@ export type ResizeHandle =
   | "bottom-left"
   | "bottom-right";
 
-export function getNormalizedBounds(element: WhiteboardElement) {
+export type Bounds = { x: number; y: number; width: number; height: number };
+
+const TEXT_TYPES = new Set<ElementType>(["text", "sticky", "rectangle", "diamond", "circle", "ellipse"]);
+
+/** Whether double-click or Enter opens the text editor on this element. */
+export function canHoldText(element: WhiteboardElement) {
+  return TEXT_TYPES.has(element.type);
+}
+
+/** The element drawn on top at this point. */
+export function topElementAt(point: Point, elements: WhiteboardElement[]): WhiteboardElement | undefined {
+  for (let index = elements.length - 1; index >= 0; index--) {
+    if (hitTestElement(point, elements[index])) return elements[index];
+  }
+  return undefined;
+}
+
+// A stroke's width and height fields only span its first and last sample. A closed loop has almost
+// none, so the box has to come from the samples. Point arrays are never mutated, so cache by array.
+const strokeBounds = new WeakMap<Point[], Bounds>();
+
+function getStrokeBounds(points: Point[]): Bounds {
+  let bounds = strokeBounds.get(points);
+  if (!bounds) {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const { x, y } of points) {
+      if (x < minX) minX = x;
+      if (y < minY) minY = y;
+      if (x > maxX) maxX = x;
+      if (y > maxY) maxY = y;
+    }
+    bounds = { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+    strokeBounds.set(points, bounds);
+  }
+  return bounds;
+}
+
+export function getNormalizedBounds(element: WhiteboardElement): Bounds {
+  if (element.type === "pencil" && element.points?.length) return getStrokeBounds(element.points);
+
   const x = element.width >= 0 ? element.x : element.x + element.width;
   const y = element.height >= 0 ? element.y : element.y + element.height;
   let width = Math.abs(element.width);
@@ -66,7 +107,7 @@ export function createElement(
 ): WhiteboardElement {
   const isSticky = type === "sticky";
   return {
-    id: crypto.randomUUID(),
+    id: newId(),
     type,
     x: start.x,
     y: start.y,
@@ -160,6 +201,14 @@ export function drawElement(
   const hasFill = element.fillColor && element.fillColor !== "transparent";
   const bounds = getNormalizedBounds(element);
 
+  const strokeOutline = () => {
+    if (isRough(element)) {
+      context.beginPath();
+      traceRough(context, element, bounds);
+    }
+    context.stroke();
+  };
+
   const applyFill = (pathCallback?: () => void) => {
     if (!hasFill) return;
     context.save();
@@ -176,14 +225,9 @@ export function drawElement(
   };
 
   if (element.type === "pencil") {
-    const [firstPoint, ...rest] = element.points;
-
-    if (firstPoint) {
-      context.beginPath();
-      context.moveTo(firstPoint.x, firstPoint.y);
-      rest.forEach((point) => context.lineTo(point.x, point.y));
-      context.stroke();
-    }
+    context.beginPath();
+    tracePencil(context, element.points);
+    context.stroke();
   }
 
   if (element.type === "rectangle") {
@@ -200,7 +244,7 @@ export function drawElement(
     if (hasFill) {
       applyFill();
     }
-    context.stroke();
+    strokeOutline();
 
     if (!hideText && element.text) {
       drawShapeText(context, element.text, bounds, effectiveStrokeColor, element.fontSize || 16);
@@ -220,7 +264,7 @@ export function drawElement(
     if (hasFill) {
       applyFill();
     }
-    context.stroke();
+    strokeOutline();
 
     if (!hideText && element.text) {
       drawShapeText(context, element.text, bounds, effectiveStrokeColor, element.fontSize || 16);
@@ -241,7 +285,7 @@ export function drawElement(
     if (hasFill) {
       applyFill();
     }
-    context.stroke();
+    strokeOutline();
     if (!hideText && element.text) {
       drawShapeText(context, element.text, bounds, effectiveStrokeColor, element.fontSize || 16);
     }
@@ -251,7 +295,7 @@ export function drawElement(
     context.beginPath();
     context.moveTo(element.x, element.y);
     context.lineTo(element.x + element.width, element.y + element.height);
-    context.stroke();
+    strokeOutline();
 
     if (element.type === "arrow") {
       drawArrowHead(
@@ -302,35 +346,14 @@ export function drawElement(
       context.roundRect(bounds.x, bounds.y, bounds.width, bounds.height, radius);
       context.clip();
 
-      context.font = `${element.fontSize || 18}px "Inter", "Segoe UI", sans-serif`;
+      const fontSize = element.fontSize || 18;
+      const lineHeight = fontSize * 1.3;
+      const padding = 16;
+      context.font = `${fontSize}px ${NOTE_FONT}`;
       context.fillStyle = "#1e293b";
       context.textBaseline = "top";
-      const padding = 16;
-      const maxWidth = bounds.width - padding * 2;
-      const lineHeight = (element.fontSize || 18) * 1.3;
-
-      const paragraphs = element.text.split("\n");
-      let y = bounds.y + padding;
-
-      for (const para of paragraphs) {
-        const words = para.split(" ");
-        let currentLine = "";
-        for (let n = 0; n < words.length; n++) {
-          const testLine = currentLine ? `${currentLine} ${words[n]}` : words[n];
-          const metrics = context.measureText(testLine);
-          if (metrics.width > maxWidth && n > 0) {
-            context.fillText(currentLine, bounds.x + padding, y);
-            currentLine = words[n];
-            y += lineHeight;
-          } else {
-            currentLine = testLine;
-          }
-        }
-        if (currentLine) {
-          context.fillText(currentLine, bounds.x + padding, y);
-          y += lineHeight;
-        }
-      }
+      wrapText(element.text, bounds.width - padding * 2, (line) => context.measureText(line).width)
+        .forEach((line, index) => context.fillText(line, bounds.x + padding, bounds.y + padding + index * lineHeight));
       context.restore();
     }
   }
@@ -446,6 +469,7 @@ export function hitTestElement(
     element.type === "rectangle" ||
     element.type === "diamond" ||
     element.type === "circle" ||
+    element.type === "ellipse" ||
     element.type === "text" ||
     element.type === "image" ||
     element.type === "sticky"
@@ -468,6 +492,8 @@ export function hitTestElement(
 
   if (element.type === "pencil") {
     const threshold = 16;
+    if (point.x < bounds.x - threshold || point.x > bounds.x + bounds.width + threshold ||
+        point.y < bounds.y - threshold || point.y > bounds.y + bounds.height + threshold) return false;
     return element.points.some((p1, i) => {
       const p2 = element.points[i + 1];
       if (!p2) {
@@ -507,6 +533,33 @@ export function translateElement(
   };
 }
 
+/** Moves elements. A line attached to one of them follows with the attached end. */
+export function moveElements(
+  elements: WhiteboardElement[],
+  ids: ReadonlySet<string>,
+  deltaX: number,
+  deltaY: number
+): WhiteboardElement[] {
+  return elements.map((element) => {
+    if (ids.has(element.id)) return translateElement(element, deltaX, deltaY);
+    if (element.type !== "arrow" && element.type !== "line") return element;
+    const startMoved = element.startBinding && ids.has(element.startBinding.elementId);
+    const endMoved = element.endBinding && ids.has(element.endBinding.elementId);
+    if (startMoved && endMoved) return translateElement(element, deltaX, deltaY);
+    if (startMoved) {
+      return {
+        ...element,
+        x: element.x + deltaX,
+        y: element.y + deltaY,
+        width: element.width - deltaX,
+        height: element.height - deltaY
+      };
+    }
+    if (endMoved) return { ...element, width: element.width + deltaX, height: element.height + deltaY };
+    return element;
+  });
+}
+
 export function resizeElement(
   element: WhiteboardElement,
   handle: ResizeHandle,
@@ -517,25 +570,32 @@ export function resizeElement(
   let nextTop = bounds.y;
   let nextRight = bounds.x + bounds.width;
   let nextBottom = bounds.y + bounds.height;
+  // Something already thinner than the minimum, such as a level line, keeps its thickness.
+  const minWidth = Math.min(15, bounds.width);
+  const minHeight = Math.min(15, bounds.height);
 
   if (handle.includes("left")) {
-    nextLeft = Math.min(point.x, nextRight - 15);
+    nextLeft = Math.min(point.x, nextRight - minWidth);
   }
 
   if (handle.includes("right")) {
-    nextRight = Math.max(point.x, nextLeft + 15);
+    nextRight = Math.max(point.x, nextLeft + minWidth);
   }
 
   if (handle.includes("top")) {
-    nextTop = Math.min(point.y, nextBottom - 15);
+    nextTop = Math.min(point.y, nextBottom - minHeight);
   }
 
   if (handle.includes("bottom")) {
-    nextBottom = Math.max(point.y, nextTop + 15);
+    nextBottom = Math.max(point.y, nextTop + minHeight);
   }
 
-  const finalWidth = Math.max(15, nextRight - nextLeft);
-  const finalHeight = Math.max(15, nextBottom - nextTop);
+  const finalWidth = nextRight - nextLeft;
+  const finalHeight = nextBottom - nextTop;
+  // The sign of a line's width and height is its direction, so an arrow keeps pointing the same way.
+  const isLine = element.type === "line" || element.type === "arrow";
+  const flipX = isLine && element.width < 0;
+  const flipY = isLine && element.height < 0;
 
   let fontSize = element.fontSize;
   if (element.type === "text") {
@@ -546,10 +606,10 @@ export function resizeElement(
 
   return {
     ...element,
-    x: nextLeft,
-    y: nextTop,
-    width: finalWidth,
-    height: finalHeight,
+    x: flipX ? nextRight : nextLeft,
+    y: flipY ? nextBottom : nextTop,
+    width: flipX ? -finalWidth : finalWidth,
+    height: flipY ? -finalHeight : finalHeight,
     ...(element.type === "text" ? { fontSize } : {}),
     points:
       element.type === "pencil"
@@ -631,6 +691,11 @@ function drawArrowHead(
   context.restore();
 }
 
+/** The lines of a shape's label, wrapped to stay inside the shape. */
+export function wrapShapeText(text: string, width: number, fontSize: number) {
+  return wrapText(text, Math.max(width - 16, fontSize), textMeasurer(`600 ${fontSize}px ${NOTE_FONT}`, fontSize));
+}
+
 export function drawShapeText(
   context: CanvasRenderingContext2D,
   text: string,
@@ -639,12 +704,12 @@ export function drawShapeText(
   fontSize: number = 16
 ) {
   context.save();
-  context.font = `600 ${fontSize}px "Inter", "Segoe UI", sans-serif`;
+  context.font = `600 ${fontSize}px ${NOTE_FONT}`;
   context.fillStyle = color;
   context.textAlign = "center";
   context.textBaseline = "middle";
 
-  const lines = text.split("\n");
+  const lines = wrapShapeText(text, bounds.width, fontSize);
   const lineHeight = fontSize * 1.3;
   const startY = bounds.y + bounds.height / 2 - ((lines.length - 1) * lineHeight) / 2;
 
@@ -654,62 +719,50 @@ export function drawShapeText(
   context.restore();
 }
 
+// Browsers return an empty image for a canvas past these sizes.
+const MAX_EXPORT_SIDE = 8192;
+const MAX_EXPORT_AREA = 32_000_000;
+
 /**
- * Captures a set of whiteboard elements (typically pencil strokes) into
- * a base64-encoded PNG data URL by drawing them onto an offscreen canvas.
+ * Renders elements to a PNG data URL at twice their size, or less for a very large board.
+ * An image from a site without CORS headers cannot be exported: it is left out, and reported.
  */
 export function exportSelectionToImage(
   elements: WhiteboardElement[],
-  backgroundColor: string = "#ffffff"
-): string | null {
-  if (elements.length === 0) return null;
-
-  // Calculate bounding box across all elements
-  let minX = Infinity;
-  let minY = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-
-  for (const el of elements) {
-    const bounds = getNormalizedBounds(el);
-    if (el.type === "pencil") {
-      for (const pt of el.points) {
-        minX = Math.min(minX, pt.x);
-        minY = Math.min(minY, pt.y);
-        maxX = Math.max(maxX, pt.x);
-        maxY = Math.max(maxY, pt.y);
-      }
-    } else {
-      minX = Math.min(minX, bounds.x);
-      minY = Math.min(minY, bounds.y);
-      maxX = Math.max(maxX, bounds.x + bounds.width);
-      maxY = Math.max(maxY, bounds.y + bounds.height);
-    }
-  }
+  theme: "dark" | "light",
+  backgroundColor: string
+): { dataUrl: string; omittedImages: boolean } | null {
+  const bounds = getCombinedBounds(elements);
+  if (!bounds) return null;
 
   const padding = 24;
-  const width = maxX - minX + padding * 2;
-  const height = maxY - minY + padding * 2;
+  const width = bounds.width + padding * 2;
+  const height = bounds.height + padding * 2;
+  const scale = Math.min(2, MAX_EXPORT_SIDE / width, MAX_EXPORT_SIDE / height, Math.sqrt(MAX_EXPORT_AREA / (width * height)));
 
-  if (width <= 0 || height <= 0) return null;
+  const render = (items: WhiteboardElement[]) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("Could not create an image.");
+    context.fillStyle = backgroundColor;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.scale(scale, scale);
+    context.translate(padding - bounds.x, padding - bounds.y);
+    for (const element of items) drawElement(context, element, false, false, theme);
+    return canvas.toDataURL("image/png");
+  };
 
-  const offscreen = document.createElement("canvas");
-  offscreen.width = width;
-  offscreen.height = height;
-  const ctx = offscreen.getContext("2d");
-  if (!ctx) return null;
-
-  ctx.fillStyle = backgroundColor;
-  ctx.fillRect(0, 0, width, height);
-
-  // Translate so our bounding box starts at (padding, padding)
-  ctx.translate(-minX + padding, -minY + padding);
-
-  for (const el of elements) {
-    drawElement(ctx, el, false, false);
+  try {
+    return { dataUrl: render(elements), omittedImages: false };
+  } catch {
+    try {
+      return { dataUrl: render(elements.filter((element) => element.type !== "image")), omittedImages: true };
+    } catch {
+      return null;
+    }
   }
-
-  return offscreen.toDataURL("image/png");
 }
 
 /**
@@ -833,81 +886,6 @@ export function exportSketchForAi(
   }
 }
 
-function escapeXml(value: string) {
-  return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
-/** Export whiteboard elements as a standalone SVG. */
-export function exportToSvg(
-  elements: WhiteboardElement[],
-  backgroundColor: string = "#010409"
-): string {
-  if (elements.length === 0) {
-    return `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600"><rect width="800" height="600" fill="${escapeXml(backgroundColor)}"/></svg>`;
-  }
-
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const el of elements) {
-    const b = getNormalizedBounds(el);
-    minX = Math.min(minX, b.x);
-    minY = Math.min(minY, b.y);
-    maxX = Math.max(maxX, b.x + b.width);
-    maxY = Math.max(maxY, b.y + b.height);
-  }
-
-  const padding = 40;
-  const width = Math.max(maxX - minX + padding * 2, 200);
-  const height = Math.max(maxY - minY + padding * 2, 200);
-  const viewBoxX = minX - padding;
-  const viewBoxY = minY - padding;
-
-  const svgParts: string[] = [
-    `<?xml version="1.0" encoding="UTF-8"?>`,
-    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="${viewBoxX} ${viewBoxY} ${width} ${height}">`,
-    `  <rect x="${viewBoxX}" y="${viewBoxY}" width="${width}" height="${height}" fill="${escapeXml(backgroundColor)}" />`
-  ];
-
-  for (const el of elements) {
-    const b = getNormalizedBounds(el);
-    const stroke = escapeXml(el.strokeColor || "#ffffff");
-    const strokeWidth = el.strokeWidth || 2;
-    const fill = el.fillColor && el.fillColor !== "transparent" ? escapeXml(el.fillColor) : "none";
-
-    if (el.type === "rectangle") {
-      svgParts.push(`  <rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}" rx="4" />`);
-    } else if (el.type === "sticky") {
-      const noteBg = fill === "none" ? "#fef08a" : fill;
-      svgParts.push(`  <g>`);
-      svgParts.push(`    <rect x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" fill="${noteBg}" stroke="${stroke}" stroke-width="1" rx="8" />`);
-      if (el.text) {
-        const lines = el.text.split("\n");
-        lines.forEach((line, i) => {
-          svgParts.push(`    <text x="${b.x + 16}" y="${b.y + 24 + i * 22}" fill="#1e293b" font-family="sans-serif" font-size="${el.fontSize || 16}">${escapeXml(line)}</text>`);
-        });
-      }
-      svgParts.push(`  </g>`);
-    } else if (el.type === "circle" || el.type === "ellipse") {
-      svgParts.push(`  <ellipse cx="${b.x + b.width / 2}" cy="${b.y + b.height / 2}" rx="${b.width / 2}" ry="${b.height / 2}" fill="${fill}" stroke="${stroke}" stroke-width="${strokeWidth}" />`);
-    } else if (el.type === "line" || el.type === "arrow") {
-      svgParts.push(`  <line x1="${el.x}" y1="${el.y}" x2="${el.x + el.width}" y2="${el.y + el.height}" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linecap="round" />`);
-    } else if (el.type === "pencil" && el.points.length > 0) {
-      const pathData = el.points.map((p, idx) => `${idx === 0 ? "M" : "L"} ${p.x} ${p.y}`).join(" ");
-      svgParts.push(`  <path d="${pathData}" fill="none" stroke="${stroke}" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round" />`);
-    } else if (el.type === "text" && el.text) {
-      const lines = el.text.split("\n");
-      lines.forEach((line, i) => {
-        svgParts.push(`  <text x="${b.x}" y="${b.y + 20 + i * (el.fontSize || 24) * 1.2}" fill="${stroke}" font-family="sans-serif" font-size="${el.fontSize || 24}">${escapeXml(line)}</text>`);
-      });
-    } else if (el.type === "image" && el.imageUrl) {
-      const resolvedUrl = escapeXml(resolveImageUrl(el.imageUrl));
-      svgParts.push(`  <image href="${resolvedUrl}" x="${b.x}" y="${b.y}" width="${b.width}" height="${b.height}" />`);
-    }
-  }
-
-  svgParts.push(`</svg>`);
-  return svgParts.join("\n");
-}
-
 export function getCombinedBounds(elements: WhiteboardElement[]): { x: number; y: number; width: number; height: number } | null {
   if (elements.length === 0) return null;
   let minX = Infinity;
@@ -947,6 +925,8 @@ export function getBoundingBoxResizeHandleAtPoint(
   bounds: { x: number; y: number; width: number; height: number },
   zoom = 1
 ): ResizeHandle | null {
+  // On something as small as a dot the handles would cover it, and it could not be moved.
+  if (bounds.width * zoom < 8 && bounds.height * zoom < 8) return null;
   const radius = 11 / zoom;
   const handles = getBoundingBoxResizeHandles(bounds)
     .map(({ id, x, y }) => ({ id, distance: Math.hypot(point.x - x, point.y - y) }))
@@ -960,12 +940,24 @@ export function elementIntersectsBox(
   box: { x: number; y: number; width: number; height: number }
 ): boolean {
   const bounds = getNormalizedBounds(element);
+  // Inclusive, because a level line or a dot has no height of its own.
   return (
-    bounds.x < box.x + box.width &&
-    bounds.x + bounds.width > box.x &&
-    bounds.y < box.y + box.height &&
-    bounds.y + bounds.height > box.y
+    bounds.x <= box.x + box.width &&
+    bounds.x + bounds.width >= box.x &&
+    bounds.y <= box.y + box.height &&
+    bounds.y + bounds.height >= box.y
   );
+}
+
+/** Whether any ink of the element can appear in the box, counting stroke width, arrowhead and shadow. */
+export function isElementVisible(element: WhiteboardElement, box: Bounds): boolean {
+  const margin = 24 + element.strokeWidth * 4;
+  return elementIntersectsBox(element, {
+    x: box.x - margin,
+    y: box.y - margin,
+    width: box.width + margin * 2,
+    height: box.height + margin * 2
+  });
 }
 
 export function resizeElementsGroup(

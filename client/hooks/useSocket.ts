@@ -2,6 +2,7 @@
 
 import { useBoardStore, registerResyncHandler } from "@/store/boardStore";
 import { clearToken, getToken } from "@/lib/boardAuth";
+import { newId } from "@/lib/id";
 import { removeRecentBoard } from "@/lib/recentBoards";
 import type {
   CursorPosition, DrawEventPayload, DrawProgressPayload, Point, PresenceUser, WhiteboardElement
@@ -19,9 +20,7 @@ const getSocketUrl = () => {
 let localUserId: string | undefined;
 
 function getLocalUserId() {
-  localUserId ??= typeof crypto.randomUUID === "function"
-    ? crypto.randomUUID()
-    : "u_" + Math.random().toString(36).substring(2, 11);
+  localUserId ??= newId();
   return localUserId;
 }
 
@@ -203,7 +202,7 @@ export function useSocket(boardId: string, options?: {
       const state = useBoardStore.getState;
       const userId = getLocalUserId();
       state().setCurrentUserId(userId);
-      const voter = sessionStorage.getItem("canvasflow:voter") || crypto.randomUUID?.() || userId;
+      const voter = sessionStorage.getItem("canvasflow:voter") || newId();
       sessionStorage.setItem("canvasflow:voter", voter);
       const activeSocket = io(getSocketUrl(), {
         autoConnect: false,

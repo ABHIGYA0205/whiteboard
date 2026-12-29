@@ -1,11 +1,14 @@
 "use client";
 
+import { canHoldText, moveElements } from "@/components/Canvas/drawingUtils";
+import { isOutsideBoard } from "@/lib/boardClipboard";
 import { useBoardStore } from "@/store/boardStore";
 import type { ToolType, WhiteboardElement } from "@shared/types";
 import { useEffect } from "react";
 
 type UseKeyboardShortcutsOptions = {
   onFind: () => void;
+  onFit: () => void;
   onClear: () => void;
   onReplace: (elements: WhiteboardElement[]) => void;
   onShowShortcuts?: () => void;
@@ -22,26 +25,30 @@ const SHORTCUT_TO_TOOL: Record<string, ToolType> = {
   a: "arrow",
   t: "text",
   e: "eraser",
-  i: "image",
   n: "sticky",
   k: "laser"
 };
 
+const NUDGES: Record<string, [number, number]> = {
+  arrowleft: [-1, 0],
+  arrowright: [1, 0],
+  arrowup: [0, -1],
+  arrowdown: [0, 1]
+};
+
 export function useKeyboardShortcuts({
   onFind,
+  onFit,
   onClear,
   onReplace,
   onShowShortcuts
 }: UseKeyboardShortcutsOptions) {
   const tool = useBoardStore((state) => state.tool);
   const selectedElementId = useBoardStore((state) => state.selectedElementId);
-  const selectedElementIds = useBoardStore((state) => state.selectedElementIds);
   const setTool = useBoardStore((state) => state.setTool);
   const undo = useBoardStore((state) => state.undo);
   const redo = useBoardStore((state) => state.redo);
   const deleteSelected = useBoardStore((state) => state.deleteSelected);
-  const copySelected = useBoardStore((state) => state.copySelected);
-  const paste = useBoardStore((state) => state.paste);
   const duplicateSelected = useBoardStore((state) => state.duplicateSelected);
   const bringForward = useBoardStore((state) => state.bringForward);
   const sendBackward = useBoardStore((state) => state.sendBackward);
@@ -52,19 +59,7 @@ export function useKeyboardShortcuts({
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      const activeEl = document.activeElement as HTMLElement | null;
-      const isTyping =
-        target?.tagName === "INPUT" ||
-        target?.tagName === "TEXTAREA" ||
-        target?.tagName === "SELECT" ||
-        Boolean(target?.isContentEditable) ||
-        activeEl?.tagName === "INPUT" ||
-        activeEl?.tagName === "TEXTAREA" ||
-        Boolean(activeEl?.isContentEditable) ||
-        Boolean(useBoardStore.getState().editingElementId);
-
-      if (isTyping || target?.closest('dialog, [role="dialog"]')) {
+      if (isOutsideBoard(event.target) || useBoardStore.getState().editingElementId) {
         return;
       }
 
@@ -86,18 +81,30 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      // P2-4: Toggle Style & Properties panel (S)
-      if (!isMeta && key === "s") {
+      const { isLocked } = useBoardStore.getState();
+
+      if (isMeta && !isLocked && (key === "z" || key === "y")) {
         event.preventDefault();
-        useBoardStore.getState().togglePropertiesOpen();
+        const next = key === "y" || event.shiftKey ? redo() : undo();
+        if (next) onReplace(next);
         return;
       }
 
-      // F1.2: Copy
-      if (isMeta && key === "c") {
-        if (selectedElementIds.length > 0) {
-          copySelected();
-        }
+      // F1.2: Duplicate
+      if (isMeta && !isLocked && key === "d") {
+        event.preventDefault();
+        const next = duplicateSelected();
+        if (next) onReplace(next);
+        return;
+      }
+
+      // Every other combination belongs to the browser: reload, new tab, print, its own zoom. Copy,
+      // cut and paste arrive as clipboard events (see Canvas.tsx).
+      if (isMeta || event.altKey) return;
+
+      if (key === "s") {
+        event.preventDefault();
+        useBoardStore.getState().togglePropertiesOpen();
         return;
       }
 
@@ -107,9 +114,23 @@ export function useKeyboardShortcuts({
         return;
       }
 
+      if (event.shiftKey && event.code === "Digit1") {
+        event.preventDefault();
+        onFit();
+        return;
+      }
+
+      if (key === "+" || key === "=" || key === "-") {
+        event.preventDefault();
+        const { viewport, setZoom } = useBoardStore.getState();
+        setZoom(viewport.zoom * (key === "-" ? 0.9 : 1.1));
+        return;
+      }
+
       if (key === "escape") {
         event.preventDefault();
         setTool("select");
+        selectElement(null);
         return;
       }
 
@@ -120,78 +141,31 @@ export function useKeyboardShortcuts({
         return;
       }
 
-      if (useBoardStore.getState().isLocked) {
-        if (!isMeta && (key === "h" || key === "v")) {
+      if (isLocked) {
+        if (key === "h" || key === "v") {
           event.preventDefault();
           setTool(SHORTCUT_TO_TOOL[key]);
         }
         return;
       }
 
-      if (isMeta && key === "z" && event.shiftKey) {
+      // F1.6: Z-order controls. Go by the physical key: Shift turns "]" into "}".
+      if (event.code === "BracketRight" || event.code === "BracketLeft") {
         event.preventDefault();
-        const next = redo();
+        const isForward = event.code === "BracketRight";
+        const next = event.shiftKey
+          ? (isForward ? bringToFront() : sendToBack())
+          : (isForward ? bringForward() : sendBackward());
         if (next) onReplace(next);
         return;
       }
 
-      if (isMeta && key === "z") {
+      const nudge = NUDGES[key];
+      if (nudge && useBoardStore.getState().selectedElementIds.length > 0) {
         event.preventDefault();
-        const next = undo();
-        if (next) onReplace(next);
-        return;
-      }
-
-      if (isMeta && key === "y") {
-        event.preventDefault();
-        const next = redo();
-        if (next) onReplace(next);
-        return;
-      }
-
-      // F1.2: Paste
-      if (isMeta && key === "v") {
-        event.preventDefault();
-        const next = paste();
-        if (next) onReplace(next);
-        return;
-      }
-
-      // F1.2: Duplicate
-      if (isMeta && key === "d") {
-        event.preventDefault();
-        if (selectedElementIds.length > 0) {
-          const next = duplicateSelected();
-          if (next) onReplace(next);
-        }
-        return;
-      }
-
-      // F1.6: Z-order controls
-      if (event.shiftKey && event.key === "]") {
-        event.preventDefault();
-        const next = bringToFront();
-        if (next) onReplace(next);
-        return;
-      }
-
-      if (event.shiftKey && event.key === "[") {
-        event.preventDefault();
-        const next = sendToBack();
-        if (next) onReplace(next);
-        return;
-      }
-
-      if (event.key === "]") {
-        event.preventDefault();
-        const next = bringForward();
-        if (next) onReplace(next);
-        return;
-      }
-
-      if (event.key === "[") {
-        event.preventDefault();
-        const next = sendBackward();
+        const step = event.shiftKey ? 10 : 1;
+        const next = useBoardStore.getState().nudgeSelected((elements, ids) =>
+          moveElements(elements, ids, nudge[0] * step, nudge[1] * step));
         if (next) onReplace(next);
         return;
       }
@@ -209,13 +183,7 @@ export function useKeyboardShortcuts({
 
       if (key === "enter" && selectedElementId) {
         const el = useBoardStore.getState().elements.find((e) => e.id === selectedElementId);
-        if (
-          el &&
-          (el.type === "text" ||
-            el.type === "sticky" ||
-            el.type === "rectangle" ||
-            el.type === "circle")
-        ) {
+        if (el && canHoldText(el)) {
           event.preventDefault();
           useBoardStore.getState().setEditingElementId(el.id);
           return;
@@ -225,6 +193,12 @@ export function useKeyboardShortcuts({
       if (key === "x") {
         event.preventDefault();
         onClear();
+        return;
+      }
+
+      if (key === "i") {
+        event.preventDefault();
+        document.getElementById("board-image-input")?.click();
         return;
       }
 
@@ -240,18 +214,17 @@ export function useKeyboardShortcuts({
   }, [
     bringForward,
     bringToFront,
-    copySelected,
     deleteSelected,
     duplicateSelected,
     onFind,
+    onFit,
     onClear,
     onReplace,
     onShowShortcuts,
-    paste,
     redo,
     resetViewport,
+    selectElement,
     selectedElementId,
-    selectedElementIds,
     sendBackward,
     sendToBack,
     setTool,
