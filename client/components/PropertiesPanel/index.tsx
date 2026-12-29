@@ -1,6 +1,5 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
 import { useBoardStore } from "@/store/boardStore";
 import type { WhiteboardElement } from "@shared/types";
 import {
@@ -10,8 +9,6 @@ import {
   ChevronDown,
   ChevronUp,
   ChevronsUp,
-  Square,
-  Sparkles,
   Palette,
   Pipette,
   X

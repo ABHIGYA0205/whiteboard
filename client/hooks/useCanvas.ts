@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  canHoldText,
   createElement,
   drawElement,
   drawMarqueeBox,
@@ -10,14 +11,18 @@ import {
   getCombinedBounds,
   getResizeHandleAtPoint,
   hitTestElement,
+  isElementVisible,
+  moveElements,
   resizeElement,
   resizeElementsGroup,
-  translateElement,
+  topElementAt,
   updateElementDraft,
   getNormalizedBounds
 } from "@/components/Canvas/drawingUtils";
-import { useBoardStore } from "@/store/boardStore";
-import { withoutLayer } from "@shared/layers";
+import { cloneElements, useBoardStore } from "@/store/boardStore";
+import { isOutsideBoard } from "@/lib/boardClipboard";
+import { applyWheel, MAX_ZOOM, MIN_ZOOM } from "@/lib/viewport";
+import { MAX_ELEMENT_POINTS } from "@shared/validate";
 import type {
   CursorPosition,
   Point,
@@ -104,16 +109,30 @@ type PointerSample = Pick<PointerEvent, "clientX" | "clientY">;
 type PointerMove = PointerSample & Pick<PointerEvent, "buttons">;
 
 const GRID_SIZE = 48;
-const ZOOM_IN_FACTOR = 1.035;
-const ZOOM_OUT_FACTOR = 0.965;
-const PAN_SENSITIVITY = 0.82;
+// Samples closer than this (in screen pixels) add nothing visible to a stroke.
+const MIN_SAMPLE_DISTANCE = 0.75;
+// A shape smaller than this (in screen pixels) comes from a click, not from drawing.
+const MIN_SHAPE_SIZE = 4;
+
+/** Drops samples that hardly moved. A 1000 Hz mouse sends hundreds of them per second. */
+function thinSamples(existing: Point[], samples: Point[], zoom: number): Point[] {
+  const minimum = MIN_SAMPLE_DISTANCE / zoom;
+  let last = existing[existing.length - 1];
+  const kept: Point[] = [];
+  for (const sample of samples) {
+    if (existing.length + kept.length >= MAX_ELEMENT_POINTS) break;
+    if (last && Math.hypot(sample.x - last.x, sample.y - last.y) < minimum) continue;
+    kept.push(sample);
+    last = sample;
+  }
+  return kept;
+}
 
 export function useCanvas({
   canvasRef,
   containerRef,
   collaboration
 }: UseCanvasOptions) {
-  const selectedElementId = useBoardStore((state) => state.selectedElementId);
   const selectedElementIds = useBoardStore((state) => state.selectedElementIds);
   const tool = useBoardStore((state) => state.tool);
   const strokeColor = useBoardStore((state) => state.strokeColor);
@@ -142,6 +161,7 @@ export function useCanvas({
   const paintPending = useRef(false);
   const pendingMove = useRef<PointerMove | null>(null);
   const pendingStroke = useRef<PointerSample[]>([]);
+  const spaceHeld = useRef(false);
 
   function flushPointerMove() {
     const move = pendingMove.current;
@@ -203,9 +223,56 @@ export function useCanvas({
       observer.disconnect();
       canvas.removeEventListener("wheel", handleWheel);
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the callbacks only read refs and the store
   }, [canvasRef, containerRef]);
 
   const activePointersRef = useRef<Map<number, Point>>(new Map());
+
+  function updateCursor() {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const { tool, isLocked } = useBoardStore.getState();
+    canvas.style.cursor = interactionRef.current.mode === "panning" ? "grabbing"
+      : spaceHeld.current || tool === "pan" ? "grab"
+      : tool === "select" || isLocked ? "default"
+      : tool === "text" ? "text"
+      : "crosshair";
+  }
+
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the callbacks only read refs and the store
+  useEffect(updateCursor, [tool, isLocked]);
+
+  // Hold Space to move the board with any tool.
+  useEffect(() => {
+    const isSpace = (event: KeyboardEvent) => event.code === "Space" && !isOutsideBoard(event.target) &&
+      // Space still presses a button that was reached with the keyboard.
+      !(event.target instanceof HTMLElement && event.target.closest("button, a") && event.target.matches(":focus-visible"));
+    const press = (event: KeyboardEvent) => {
+      if (!isSpace(event)) return;
+      event.preventDefault();
+      spaceHeld.current = true;
+      updateCursor();
+    };
+    const release = (event: KeyboardEvent) => {
+      if (event.code !== "Space" || !spaceHeld.current) return;
+      event.preventDefault();
+      spaceHeld.current = false;
+      updateCursor();
+    };
+    const reset = () => {
+      spaceHeld.current = false;
+      updateCursor();
+    };
+    window.addEventListener("keydown", press);
+    window.addEventListener("keyup", release);
+    window.addEventListener("blur", reset);
+    return () => {
+      window.removeEventListener("keydown", press);
+      window.removeEventListener("keyup", release);
+      window.removeEventListener("blur", reset);
+    };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the callbacks only read refs and the store
+  }, []);
 
   useEffect(() => {
     const unsubscribe = useBoardStore.subscribe((state, previous) => {
@@ -223,6 +290,7 @@ export function useCanvas({
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
       frameRef.current = null;
     };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the callbacks only read refs and the store
   }, []);
 
   const render = () => {
@@ -249,8 +317,15 @@ export function useCanvas({
 
     const isSingleSelection = selectedElementIds.length === 1;
     const isMultiSelection = selectedElementIds.length > 1;
+    const visibleArea = {
+      x: -currentViewport.x / currentViewport.zoom,
+      y: -currentViewport.y / currentViewport.zoom,
+      width: canvas.width / ratio / currentViewport.zoom,
+      height: canvas.height / ratio / currentViewport.zoom
+    };
 
-    currentElements.forEach((element) =>
+    for (const element of currentElements) {
+      if (!isElementVisible(element, visibleArea)) continue;
       drawElement(
         context,
         element,
@@ -258,11 +333,12 @@ export function useCanvas({
         tool === "select" && interactionRef.current.mode !== "drawing",
         theme,
         { hideText: element.id === editingElementId, zoom: currentViewport.zoom }
-      )
-    );
+      );
+    }
 
     if (isMultiSelection && tool === "select" && interactionRef.current.mode !== "drawing") {
-      const selectedEls = currentElements.filter((el) => selectedElementIds.includes(el.id));
+      const selected = new Set(selectedElementIds);
+      const selectedEls = currentElements.filter((el) => selected.has(el.id));
       drawMultiSelectionBox(context, selectedEls, currentViewport.zoom, theme);
     }
 
@@ -351,22 +427,21 @@ export function useCanvas({
     const point = getCanvasPoint(event);
     const currentElements = useBoardStore.getState().elements;
     const currentViewport = useBoardStore.getState().viewport;
-    const activeElement = [...currentElements]
-      .reverse()
-      .find((element) => hitTestElement(point, element));
-
-    if (event.button === 1 || event.button === 2 || (event.shiftKey && tool === "pan") || tool === "pan") {
+    if (event.button === 1 || event.button === 2 || spaceHeld.current || tool === "pan") {
       interactionRef.current = {
         mode: "panning",
         origin: { x: event.clientX, y: event.clientY },
         viewportOrigin: { x: currentViewport.x, y: currentViewport.y }
       };
+      updateCursor();
       return;
     }
 
-    if (isLocked) {
+    if (isLocked || tool === "image") {
       return;
     }
+
+    const activeElement = topElementAt(point, currentElements);
 
     if (tool === "select") {
       // 1. Check resize handle on multi-selection bounding box
@@ -421,11 +496,7 @@ export function useCanvas({
         lastClickRef.current = { time: now, x: point.x, y: point.y, id: activeElement.id };
 
         if (
-          isDoubleTap &&
-          (activeElement.type === "text" ||
-            activeElement.type === "sticky" ||
-            activeElement.type === "rectangle" ||
-            activeElement.type === "circle")
+          isDoubleTap && canHoldText(activeElement)
         ) {
           event.preventDefault();
           useBoardStore.getState().setEditingElementId(activeElement.id);
@@ -456,12 +527,7 @@ export function useCanvas({
           const targetIds = selectedElementIds.includes(activeElement.id) ? selectedElementIds : [activeElement.id];
           const idSet = new Set(targetIds);
           const toClone = currentElements.filter((el) => idSet.has(el.id));
-          // A copy is a new element: it gets no layer number, so it is on top for everyone.
-          const clones = toClone.map((el) => ({
-            ...withoutLayer(el),
-            id: crypto.randomUUID(),
-            points: el.points.map((p) => ({ ...p }))
-          }));
+          const clones = cloneElements(toClone, { x: 0, y: 0 });
           const cloneIds = clones.map((c) => c.id);
           const nextElements = [...currentElements, ...clones];
           setElements(nextElements);
@@ -623,7 +689,7 @@ export function useCanvas({
         const pinch = interactionRef.current;
 
         const scale = currentDist / pinch.initialDistance;
-        const newZoom = Math.min(Math.max(pinch.initialZoom * scale, 0.1), 5);
+        const newZoom = Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, pinch.initialZoom * scale));
 
         const worldX = (pinch.initialCenter.x - pinch.viewportOrigin.x) / pinch.initialZoom;
         const worldY = (pinch.initialCenter.y - pinch.viewportOrigin.y) / pinch.initialZoom;
@@ -664,10 +730,10 @@ export function useCanvas({
         ...currentViewport,
         x:
           interaction.viewportOrigin.x +
-          (event.clientX - interaction.origin.x) * PAN_SENSITIVITY,
+          event.clientX - interaction.origin.x,
         y:
           interaction.viewportOrigin.y +
-          (event.clientY - interaction.origin.y) * PAN_SENSITIVITY
+          event.clientY - interaction.origin.y
       });
       return;
     }
@@ -676,7 +742,12 @@ export function useCanvas({
       const index = currentElements.findIndex((element) => element.id === interaction.elementId);
       if (index < 0) return;
 
-      const points = stroke.map((sample) => getCanvasPoint(sample, bounds, currentViewport));
+      const points = thinSamples(
+        currentElements[index].points,
+        stroke.map((sample) => getCanvasPoint(sample, bounds, currentViewport)),
+        currentViewport.zoom
+      );
+      if (interaction.isPencil && points.length === 0) return;
       const element = updateElementDraft(currentElements[index], point, points);
       const nextElements = currentElements.slice();
       nextElements[index] = element;
@@ -729,36 +800,8 @@ export function useCanvas({
         return;
       }
       const idSet = new Set(interaction.elementIds);
-      const nextElements = currentElements.map((element) => {
-        if (idSet.has(element.id)) {
-          return translateElement(element, deltaX, deltaY);
-        }
-        // F1.5: Arrow binding: If this arrow is bound to a dragged shape, update its connected endpoint!
-        if (element.type === "arrow" || element.type === "line") {
-          const startMoved = element.startBinding && idSet.has(element.startBinding.elementId);
-          const endMoved = element.endBinding && idSet.has(element.endBinding.elementId);
-          if (startMoved && endMoved) {
-            return translateElement(element, deltaX, deltaY);
-          }
-          if (startMoved) {
-            return {
-              ...element,
-              x: element.x + deltaX,
-              y: element.y + deltaY,
-              width: element.width - deltaX,
-              height: element.height - deltaY
-            };
-          }
-          if (endMoved) {
-            return {
-              ...element,
-              width: element.width + deltaX,
-              height: element.height + deltaY
-            };
-          }
-        }
-        return element;
-      });
+      // Lines attached to a moved shape follow with the attached end.
+      const nextElements = moveElements(currentElements, idSet, deltaX, deltaY);
       setElements(nextElements);
       interactionRef.current = {
         ...interaction,
@@ -839,6 +882,14 @@ export function useCanvas({
     if (interaction.mode === "drawing") {
       const current = useBoardStore.getState().elements;
       let drawnEl = current.find((element) => element.id === interaction.elementId);
+      const minimum = MIN_SHAPE_SIZE / useBoardStore.getState().viewport.zoom;
+      if (drawnEl && !interaction.isPencil && Math.abs(drawnEl.width) < minimum && Math.abs(drawnEl.height) < minimum) {
+        // A click without a drag would leave a shape that nobody can see. Peers already have the draft.
+        const remaining = useBoardStore.getState().removeElements([drawnEl.id]);
+        if (remaining) collaboration.emitReplace?.(remaining);
+        interactionRef.current = { mode: "idle" };
+        return;
+      }
       if (drawnEl && (drawnEl.type === "arrow" || drawnEl.type === "line")) {
         const endPoint = { x: drawnEl.x + drawnEl.width, y: drawnEl.y + drawnEl.height };
         const nearShape = current.slice().reverse().find((el) => {
@@ -895,31 +946,16 @@ export function useCanvas({
     }
 
     interactionRef.current = { mode: "idle" };
+    if (interaction.mode === "panning") updateCursor();
   };
 
   function handleWheel(event: WheelEvent) {
     event.preventDefault();
 
-    const { viewport } = useBoardStore.getState();
-    const zoomDelta = event.deltaY < 0 ? ZOOM_IN_FACTOR : ZOOM_OUT_FACTOR;
-    const nextZoom = Math.min(4, Math.max(0.2, viewport.zoom * zoomDelta));
     const rect = canvasRef.current?.getBoundingClientRect();
-
-    if (!rect) {
-      return;
-    }
-
-    const pointerX = event.clientX - rect.left;
-    const pointerY = event.clientY - rect.top;
-
-    const worldX = (pointerX - viewport.x) / viewport.zoom;
-    const worldY = (pointerY - viewport.y) / viewport.zoom;
-
-    setViewport({
-      zoom: nextZoom,
-      x: pointerX - worldX * nextZoom,
-      y: pointerY - worldY * nextZoom
-    });
+    if (!rect) return;
+    const pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
+    setViewport(applyWheel(useBoardStore.getState().viewport, event, pointer));
   }
 
   return { handlePointerDown, handlePointerMove, handlePointerUp };

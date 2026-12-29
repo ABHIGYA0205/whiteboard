@@ -1,4 +1,5 @@
 import type { WhiteboardElement } from "@shared/types";
+import { newId } from "./id";
 
 export type DiagramStep = {
   title: string;
@@ -83,7 +84,7 @@ export function generateDiagramFromPrompt(
 
   // Title element
   elements.push({
-    id: crypto.randomUUID(),
+    id: newId(),
     type: "text",
     x: originX,
     y: originY,
@@ -106,7 +107,7 @@ export function generateDiagramFromPrompt(
     const y = startY;
 
     // Node Box
-    const rectId = crypto.randomUUID();
+    const rectId = newId();
     elements.push({
       id: rectId,
       type: "rectangle",
@@ -122,7 +123,7 @@ export function generateDiagramFromPrompt(
 
     // Step Title & Subtitle inside Node
     elements.push({
-      id: crypto.randomUUID(),
+      id: newId(),
       type: "text",
       x: x + 14,
       y: y + 16,
@@ -137,7 +138,7 @@ export function generateDiagramFromPrompt(
 
     if (step.subtitle) {
       elements.push({
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "text",
         x: x + 14,
         y: y + 46,
@@ -154,7 +155,7 @@ export function generateDiagramFromPrompt(
     // Connector Arrow to next step
     if (index < steps.length - 1) {
       elements.push({
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "arrow",
         x: x + stepWidth + 6,
         y: y + stepHeight / 2,

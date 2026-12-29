@@ -33,22 +33,29 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
         { label: "Pan / Hand", keys: ["H"] },
         { label: "Pencil", keys: ["P"] },
         { label: "Rectangle", keys: ["R"] },
-        { label: "Circle", keys: ["O"] },
+        { label: "Diamond", keys: ["D"] },
+        { label: "Ellipse", keys: ["O"] },
         { label: "Line", keys: ["L"] },
         { label: "Arrow", keys: ["A"] },
         { label: "Text", keys: ["T"] },
         { label: "Sticky Note", keys: ["N"] },
-        { label: "Image Tool", keys: ["I"] },
+        { label: "Insert Image", keys: ["I"] },
         { label: "Eraser", keys: ["E"] },
-        { label: "Laser Pointer", keys: ["K"] }
+        { label: "Laser Pointer", keys: ["K"] },
+        { label: "Style Panel", keys: ["S"] }
       ]
     },
     {
       title: "📋 Clipboard & Edit",
       items: [
         { label: "Copy Selection", keys: ["Cmd/Ctrl", "C"] },
-        { label: "Paste", keys: ["Cmd/Ctrl", "V"] },
+        { label: "Cut Selection", keys: ["Cmd/Ctrl", "X"] },
+        { label: "Paste elements, text or image", keys: ["Cmd/Ctrl", "V"] },
         { label: "Duplicate", keys: ["Cmd/Ctrl", "D"] },
+        { label: "Select All", keys: ["Cmd/Ctrl", "A"] },
+        { label: "Edit Text", keys: ["Enter"] },
+        { label: "Move by 1", keys: ["Arrows"] },
+        { label: "Move by 10", keys: ["Shift", "Arrows"] },
         { label: "Delete Element", keys: ["Del / Backspace"] },
         { label: "Clear Board", keys: ["X"] },
         { label: "Cancel / Deselect", keys: ["Esc"] }
@@ -69,9 +76,13 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
         { label: "Find on board", keys: ["Cmd/Ctrl", "F"] },
         { label: "Zoom In", keys: ["+"] },
         { label: "Zoom Out", keys: ["-"] },
-        { label: "Reset View", keys: ["Shift", "1"] },
+        { label: "Zoom at Pointer", keys: ["Cmd/Ctrl", "Scroll"] },
+        { label: "Move the Board", keys: ["Space", "Drag"] },
+        { label: "Fit Board to Screen", keys: ["Shift", "1"] },
+        { label: "Reset View", keys: ["0"] },
         { label: "Undo", keys: ["Cmd/Ctrl", "Z"] },
-        { label: "Redo", keys: ["Cmd/Ctrl", "Y"] },
+        { label: "Redo", keys: ["Cmd/Ctrl", "Shift", "Z"] },
+        { label: "Export PNG", keys: ["Cmd/Ctrl", "Shift", "E"] },
         { label: "Toggle Shortcuts", keys: ["?"] }
       ]
     }

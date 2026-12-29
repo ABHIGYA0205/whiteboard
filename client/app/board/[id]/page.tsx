@@ -3,7 +3,7 @@
 import { WorkshopPanel, type LiveWorkshop } from "@/components/Modals/Workshop";
 import { BoardOrganizer } from "@/components/Modals/BoardOrganizer";
 import { Canvas } from "@/components/Canvas/Canvas";
-import { getCombinedBounds } from "@/components/Canvas/drawingUtils";
+import { getCombinedBounds, isElementVisible } from "@/components/Canvas/drawingUtils";
 import { Toolbar } from "@/components/Toolbar";
 import { Sidebar } from "@/components/Sidebar";
 import { PropertiesPanel } from "@/components/PropertiesPanel";
@@ -13,7 +13,7 @@ import { clearToken, getToken, setToken, decodeRole, type BoardRole } from "@/li
 import { clearLegacyTitle, readLegacyTitle, rememberRecentBoard, removeRecentBoard } from "@/lib/recentBoards";
 import { useSocket } from "@/hooks/useSocket";
 import { useBoardStore } from "@/store/boardStore";
-import { use, useEffect, useRef, useState } from "react";
+import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PresenceUser, WhiteboardElement } from "@shared/types";
 import { DEFAULT_BOARD_TITLE, MAX_BOARD_TITLE_LENGTH } from "@shared/types";
 import { ShortcutsModal } from "@/components/Modals/ShortcutsModal";
@@ -32,11 +32,7 @@ import {
   Redo2,
   Plus,
   Minus,
-  Eye,
-  CheckCircle2,
-  CloudOff,
   Scan,
-  Loader2,
   Share2
 } from "lucide-react";
 
@@ -241,7 +237,6 @@ export default function BoardPage({ params }: BoardPageProps) {
           setIsLocked(isReadOnly);
           loadBoard(board.elements, board.version, board.deletedElementIds);
           resetViewport();
-          if (board.version === 0) fitBoardContent(board.elements);
           const title = board.title ?? DEFAULT_BOARD_TITLE;
           const localTitle = role === "owner" && title === DEFAULT_BOARD_TITLE ? readLegacyTitle(boardId) : null;
           setServerTitle(title);
@@ -266,6 +261,15 @@ export default function BoardPage({ params }: BoardPageProps) {
     void load();
     return () => controller.abort();
   }, [boardId, loadAttempt, loadBoard, resetViewport, setIsLocked]);
+
+  // Fit a new board, or one whose content is all out of view. This has to wait until the canvas and
+  // the style panel are on the page, because the content is placed beside the panel.
+  useLayoutEffect(() => {
+    if (loadedBoardId !== boardId || loadError) return;
+    const { elements, version } = useBoardStore.getState();
+    const view = { x: 0, y: 0, width: window.innerWidth, height: window.innerHeight };
+    if (version === 0 || !elements.some((element) => isElementVisible(element, view))) fitBoardContent(elements);
+  }, [boardId, loadedBoardId, loadError]);
 
   useEffect(() => {
     if (loadedBoardId !== boardId || isViewer || loadError) return;
@@ -393,6 +397,7 @@ export default function BoardPage({ params }: BoardPageProps) {
 
   useKeyboardShortcuts({
     onFind: () => setOrganizer("find"),
+    onFit: () => fitBoardContent(useBoardStore.getState().elements),
     onClear: handleClear,
     onReplace: collaboration.emitReplace,
     onShowShortcuts: () => setIsShortcutsOpen(true)

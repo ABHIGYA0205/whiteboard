@@ -1,3 +1,4 @@
+import { newId } from "@/lib/id";
 import type { WhiteboardElement } from "@shared/types";
 import { longestAscending, sortByLayer, withLayerNumbers } from "@shared/layers";
 
@@ -70,11 +71,6 @@ function resolveId(id: string): string {
     current = next;
   }
   return current;
-}
-
-function newElementId(): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
-  return "el-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 10);
 }
 
 function fieldEqual(a: unknown, b: unknown): boolean {
@@ -197,11 +193,11 @@ export function takeEntry(committed: WhiteboardElement[], tombstones: Set<string
 
 export function pushEntry(history: HistoryEntry[], entry: HistoryEntry): HistoryEntry[] {
   const last = history[history.length - 1];
-  // Dragging a slider fires many style changes: keep them as ONE undo step.
+  // Dragging a slider or holding an arrow key fires many changes: keep them as ONE undo step.
   if (
     last &&
-    entry.kind === "style" &&
-    last.kind === "style" &&
+    (entry.kind === "style" || entry.kind === "nudge") &&
+    last.kind === entry.kind &&
     entry.at - last.at < STYLE_MERGE_MS &&
     last.changes.length === entry.changes.length &&
     last.changes.every((change, index) => change.id === entry.changes[index].id)
@@ -302,7 +298,7 @@ export function applyEntry(
       // The element has to come back. Its old id is tombstoned on the server and on every peer, so
       // it returns as a new element.
       if (at !== -1 && !nextTombstones.has(id)) continue;
-      const freshId = newElementId();
+      const freshId = newId();
       idAliases.set(id, freshId);
       aliased = true;
       restored.push({ element: { ...to, id: freshId }, index: direction === "undo" ? change.index : -1 });
@@ -357,7 +353,7 @@ export function restoreUnderNewIds(
   for (const element of elements) {
     const id = resolveId(element.id);
     if (present.has(id) && !tombstones.has(id)) continue; // already back on the board
-    const freshId = newElementId();
+    const freshId = newId();
     idAliases.set(id, freshId);
     clones.push({ ...element, id: freshId });
   }

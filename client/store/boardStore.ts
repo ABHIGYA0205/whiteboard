@@ -11,6 +11,8 @@ import type {
 import { create } from "zustand";
 import { mergeElementLists } from "@shared/collab";
 import { sortByLayer, withLayerNumbers, withoutLayer } from "@shared/layers";
+import { canvasSize, zoomAround } from "@/lib/viewport";
+import { newId } from "@/lib/id";
 import {
   applyEntry,
   pushEntry,
@@ -103,7 +105,9 @@ type BoardState = {
   /** Deletes the given elements for everyone (they are tombstoned), as one undo step. */
   removeElements: (ids: string[]) => WhiteboardElement[] | null;
   copySelected: () => void;
-  paste: (offset?: Point) => WhiteboardElement[] | null;
+  paste: (offset?: Point, elements?: WhiteboardElement[]) => WhiteboardElement[] | null;
+  /** Moves the selection with the keyboard. A run of key presses is one undo step. */
+  nudgeSelected: (move: (elements: WhiteboardElement[], ids: ReadonlySet<string>) => WhiteboardElement[]) => WhiteboardElement[] | null;
   duplicateSelected: () => WhiteboardElement[] | null;
   bringForward: () => WhiteboardElement[] | null;
   sendBackward: () => WhiteboardElement[] | null;
@@ -247,6 +251,31 @@ function keepSelection(state: BoardState, elements: WhiteboardElement[]): Pick<B
   const selectedElementId =
     state.selectedElementId && alive.has(state.selectedElementId) ? state.selectedElementId : selectedElementIds[0] ?? null;
   return { selectedElementId, selectedElementIds };
+}
+
+/**
+ * Copies of elements under new ids and without layer numbers, so they end up on top. A line attached
+ * to a copied shape is attached to the copy. If the shape was not copied, the line is detached:
+ * otherwise moving the original shape would pull the copy along.
+ */
+export function cloneElements(elements: WhiteboardElement[], offset: Point): WhiteboardElement[] {
+  const newIds = new Map(elements.map((element) => [element.id, newId()]));
+  const rebind = (binding: WhiteboardElement["startBinding"]) => {
+    const elementId = binding && newIds.get(binding.elementId);
+    return elementId ? { elementId } : undefined;
+  };
+  return elements.map((element) => {
+    const copy: WhiteboardElement = {
+      ...withoutLayer(element),
+      id: newIds.get(element.id)!,
+      x: element.x + offset.x,
+      y: element.y + offset.y,
+      points: (element.points ?? []).map((point) => ({ x: point.x + offset.x, y: point.y + offset.y }))
+    };
+    if (element.startBinding) copy.startBinding = rebind(element.startBinding);
+    if (element.endBinding) copy.endBinding = rebind(element.endBinding);
+    return copy;
+  });
 }
 
 export const useBoardStore = create<BoardState>((set, get) => ({
@@ -593,17 +622,12 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     }
   },
   // F1.2: Paste elements from clipboard
-  paste: (offset = { x: 20, y: 20 }) => {
+  paste: (offset = { x: 20, y: 20 }, elements) => {
     let nextElements: WhiteboardElement[] | null = null;
     set((state) => {
-      if (state.clipboard.length === 0) return state;
-      const clones = state.clipboard.map((item) => ({
-        ...withoutLayer(item),
-        id: crypto.randomUUID(),
-        x: item.x + offset.x,
-        y: item.y + offset.y,
-        points: item.points.map((p) => ({ x: p.x + offset.x, y: p.y + offset.y }))
-      }));
+      const source = elements ?? state.clipboard;
+      if (source.length === 0) return state;
+      const clones = cloneElements(source, offset);
 
       nextElements = [...state.elements, ...clones];
       const cloneIds = clones.map((c) => c.id);
@@ -624,14 +648,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
       const toClone = state.elements.filter((item) => idSet.has(item.id));
       if (toClone.length === 0) return state;
 
-      const offset = 24;
-      const clones: WhiteboardElement[] = toClone.map((el) => ({
-        ...withoutLayer(el),
-        id: crypto.randomUUID(),
-        x: el.x + offset,
-        y: el.y + offset,
-        points: el.points.map((p) => ({ x: p.x + offset, y: p.y + offset }))
-      }));
+      const clones = cloneElements(toClone, { x: 24, y: 24 });
 
       nextElements = [...state.elements, ...clones];
       const cloneIds = clones.map((c) => c.id);
@@ -640,6 +657,15 @@ export const useBoardStore = create<BoardState>((set, get) => ({
         selectedElementIds: cloneIds,
         selectedElementId: cloneIds[0] ?? null
       };
+    });
+    return nextElements;
+  },
+  nudgeSelected: (move) => {
+    let nextElements: WhiteboardElement[] | null = null;
+    set((state) => {
+      if (state.selectedElementIds.length === 0) return state;
+      nextElements = move(state.elements, new Set(state.selectedElementIds));
+      return commitLocal(state, nextElements, state.deletedElementIds, "nudge");
     });
     return nextElements;
   },
@@ -804,7 +830,10 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   },
   setViewport: (viewport) => set({ viewport }),
   resetViewport: () => set({ viewport: { x: 0, y: 0, zoom: 1 } }),
-  setZoom: (zoom) => set((state) => ({ viewport: { ...state.viewport, zoom } })),
+  setZoom: (zoom) => set((state) => {
+    const { width, height } = canvasSize();
+    return { viewport: zoomAround(state.viewport, zoom, { x: width / 2, y: height / 2 }) };
+  }),
   upsertRemoteElement: (element) =>
     set((state) => {
       // Clean up warned unknown element tracking once element is received

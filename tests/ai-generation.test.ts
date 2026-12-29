@@ -6,12 +6,9 @@ import {
   aiRouter,
   buildPrompt,
   deriveDimensions,
-  inspectSketch,
-  jobs,
   resetRateLimitsForTesting,
   activeSketchWording,
-  sketchEditPrompt,
-  sketchBackendAvailable
+  sketchEditPrompt
 } from "../server/src/routes/ai";
 import {
   SKETCH_MODEL,
@@ -97,7 +94,7 @@ describe("AI Generation Pipeline (Dual Mode: Sketch & Text)", () => {
     });
     baseUrl = `http://127.0.0.1:${server.address().port}`;
 
-    upstreamHandler = async (input, init) => {
+    upstreamHandler = async (input) => {
       const urlStr = input.toString();
       if (urlStr.includes("/v1/images/edits")) {
         return new Response(

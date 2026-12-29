@@ -2,7 +2,7 @@
 
 import { useBoardStore } from "@/store/boardStore";
 import { useEffect, useRef, useState, useCallback } from "react";
-import { Map, Minimize2, Maximize2, LocateFixed } from "lucide-react";
+import { Map, Minimize2, LocateFixed } from "lucide-react";
 
 const EMPTY_ELEMENTS = [] as const;
 

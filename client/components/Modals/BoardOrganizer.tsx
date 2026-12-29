@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Copy, Crosshair, ListChecks, Pencil, Plus, Search, X } from "lucide-react";
 import type { WhiteboardElement } from "@shared/types";
+import { newId } from "@/lib/id";
 import { useBoardStore } from "@/store/boardStore";
 import { actionText, readAction, recap, type Action } from "@/lib/actions";
 import { getNormalizedBounds } from "../Canvas/drawingUtils";
@@ -26,7 +27,7 @@ function newNote(elements: WhiteboardElement[], text: string): WhiteboardElement
   // Stack new items below intersecting content without moving anybody's work.
   const bounds = elements.map(getNormalizedBounds).sort((a, b) => a.y - b.y);
   const note: WhiteboardElement = {
-    id: crypto.randomUUID(), type: "sticky", text, x, y, width: 264, height: 160,
+    id: newId(), type: "sticky", text, x, y, width: 264, height: 160,
     strokeColor: "#818cf8", fillColor: "#d8dcff", strokeWidth: 1, fontSize: 17, points: []
   };
   const height = getNormalizedBounds(note).height;

@@ -1,9 +1,6 @@
 import { redirect } from "next/navigation";
-import { randomUUID } from "node:crypto";
 
-export const dynamic = "force-dynamic";
-
-export default function BoardRedirectPage() {
-  const newId = randomUUID();
-  redirect(`/board/${newId}`);
+/** A board needs an id. Boards are created and opened from the home page. */
+export default function BoardIndexPage() {
+  redirect("/");
 }

@@ -1,4 +1,5 @@
 import type { WhiteboardElement } from "@shared/types";
+import { newId } from "./id";
 
 export type BoardTemplate = {
   id: string;
@@ -16,7 +17,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
     category: "Architecture",
     generate: (originX, originY) => {
       const el1: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "rectangle",
         x: originX,
         y: originY,
@@ -29,7 +30,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const arrow1: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "arrow",
         x: originX + 170,
         y: originY + 32,
@@ -40,7 +41,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const el2: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "rectangle",
         x: originX + 240,
         y: originY,
@@ -53,7 +54,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const arrow2: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "arrow",
         x: originX + 410,
         y: originY + 32,
@@ -64,7 +65,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const el3: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "circle",
         x: originX + 480,
         y: originY - 15,
@@ -77,7 +78,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const arrow3: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "arrow",
         x: originX + 575,
         y: originY + 32,
@@ -88,7 +89,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const el4: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "rectangle",
         x: originX + 645,
         y: originY,
@@ -115,7 +116,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
 
       // Column 1
       const col1: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "rectangle",
         x: originX,
         y: originY,
@@ -127,7 +128,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const title1: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "text",
         x: originX + 20,
         y: originY + 20,
@@ -140,7 +141,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const note1: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "sticky",
         x: originX + 30,
         y: originY + 65,
@@ -153,7 +154,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const note2: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "sticky",
         x: originX + 30,
         y: originY + 225,
@@ -168,7 +169,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
 
       // Column 2
       const col2: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "rectangle",
         x: originX + colWidth + gap,
         y: originY,
@@ -180,7 +181,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const title2: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "text",
         x: originX + colWidth + gap + 20,
         y: originY + 20,
@@ -193,7 +194,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const note3: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "sticky",
         x: originX + colWidth + gap + 30,
         y: originY + 65,
@@ -208,7 +209,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
 
       // Column 3
       const col3: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "rectangle",
         x: originX + (colWidth + gap) * 2,
         y: originY,
@@ -220,7 +221,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const title3: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "text",
         x: originX + (colWidth + gap) * 2 + 20,
         y: originY + 20,
@@ -233,7 +234,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const note4: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "sticky",
         x: originX + (colWidth + gap) * 2 + 30,
         y: originY + 65,
@@ -259,7 +260,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
       const gap = 30;
 
       const header: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "text",
         x: originX,
         y: originY,
@@ -273,7 +274,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
       };
 
       const titleGood: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "text",
         x: originX,
         y: originY + 55,
@@ -287,7 +288,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
       };
 
       const noteGood: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "sticky",
         x: originX,
         y: originY + 95,
@@ -301,7 +302,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
       };
 
       const titleImprove: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "text",
         x: originX + sectionW + gap,
         y: originY + 55,
@@ -315,7 +316,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
       };
 
       const noteImprove: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "sticky",
         x: originX + sectionW + gap,
         y: originY + 95,
@@ -329,7 +330,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
       };
 
       const titleActions: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "text",
         x: originX + (sectionW + gap) * 2,
         y: originY + 55,
@@ -343,7 +344,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
       };
 
       const noteActions: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "sticky",
         x: originX + (sectionW + gap) * 2,
         y: originY + 95,
@@ -366,7 +367,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
     category: "Architecture",
     generate: (originX, originY) => {
       const center: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "rectangle",
         x: originX + 280,
         y: originY + 140,
@@ -381,7 +382,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
 
       // Branch 1: Top Left
       const b1: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "sticky",
         x: originX + 40,
         y: originY + 20,
@@ -394,7 +395,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const arr1: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "line",
         x: originX + 210,
         y: originY + 70,
@@ -407,7 +408,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
 
       // Branch 2: Top Right
       const b2: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "sticky",
         x: originX + 530,
         y: originY + 20,
@@ -420,7 +421,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const arr2: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "line",
         x: originX + 530,
         y: originY + 70,
@@ -433,7 +434,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
 
       // Branch 3: Bottom Left
       const b3: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "sticky",
         x: originX + 40,
         y: originY + 240,
@@ -446,7 +447,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const arr3: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "line",
         x: originX + 210,
         y: originY + 280,
@@ -459,7 +460,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
 
       // Branch 4: Bottom Right
       const b4: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "sticky",
         x: originX + 530,
         y: originY + 240,
@@ -472,7 +473,7 @@ export const BOARD_TEMPLATES: BoardTemplate[] = [
         points: []
       };
       const arr4: WhiteboardElement = {
-        id: crypto.randomUUID(),
+        id: newId(),
         type: "line",
         x: originX + 530,
         y: originY + 280,
