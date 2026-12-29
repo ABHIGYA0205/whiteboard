@@ -1,0 +1,178 @@
+/*
+ * Everything here is driven by --p, the scroll progress of the section (0 to 1), which
+ * useScrollProgress writes. The animations are paused, and a negative delay moves them to the frame
+ * that belongs to --p. In the keyframes below, a percentage is therefore a scroll position.
+ * Without JavaScript or with reduced motion, --p is 1 and the finished board is shown.
+ */
+.story { --p: 1; margin-top: clamp(56px, 8vw, 104px); }
+
+.stage {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.72fr) minmax(0, 1.28fr);
+  align-items: center;
+  gap: clamp(28px, 4.5vw, 64px);
+}
+
+.copy h2 {
+  max-width: 11em;
+  margin: 0 0 clamp(20px, 3.4vh, 34px);
+  font-size: clamp(28px, 3.5vw, 44px);
+  font-weight: 680;
+  line-height: 1.04;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+
+.steps {
+  display: grid;
+  gap: clamp(12px, 2.4vh, 22px);
+  margin: 0 0 clamp(20px, 3.6vh, 34px);
+  padding: 0;
+  list-style: none;
+}
+
+.steps li { color: var(--fg); }
+.steps strong { font-size: 17px; font-weight: 650; letter-spacing: -0.015em; }
+.steps p { max-width: 34ch; margin: 5px 0 0; color: var(--muted); font-size: 15px; line-height: 1.5; }
+
+.board {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: calc(100dvh - 130px);
+  border: 1px solid var(--panel-border);
+  border-radius: 14px;
+  /* The board under a touch of the hero's violet. */
+  background: color-mix(in srgb, var(--canvas-bg), #7c5cff 9%);
+}
+
+.grid { fill: none; stroke: var(--panel-border); stroke-width: 0.7; opacity: 0.6; }
+
+.ink {
+  fill: none;
+  stroke: var(--fg);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  /* A little more than the path, so the round cap of a line that has not started stays hidden. */
+  stroke-dasharray: 1 1.1;
+  animation: draw calc(var(--span) * 100s) linear both paused;
+  animation-delay: calc((var(--from) - var(--p)) * 100s);
+}
+
+.accentInk { stroke: #8b5cf6; stroke-width: 4; }
+
+.noteOne, .noteTwo, .noteThree, .you, .task, .recap {
+  animation-duration: 100s;
+  animation-timing-function: cubic-bezier(0.45, 0, 0.2, 1);
+  animation-fill-mode: both;
+  animation-play-state: paused;
+  animation-delay: calc(var(--p) * -100s);
+}
+
+.noteOne { animation-name: note-one; }
+.noteTwo { animation-name: note-two; }
+.noteThree { animation-name: note-three; }
+.you { animation-name: you; }
+.task { animation-name: task; }
+.recap { animation-name: recap; transform-box: fill-box; transform-origin: 50% 100%; }
+
+.paper { filter: drop-shadow(0 4px 7px rgb(0 0 0 / 0.2)); }
+.noteText { fill: #1e293b; font-size: 21px; font-weight: 550; letter-spacing: -0.015em; }
+.task rect { fill: rgb(255 255 255 / 0.65); stroke: #1e293b; stroke-width: 2; }
+.tick { stroke: #15803d; stroke-width: 3.6; }
+
+.recapPaper { fill: var(--canvas-bg); stroke: #8b5cf6; stroke-width: 1.5; }
+.recapTitle { fill: var(--fg); font-size: 22px; font-weight: 680; letter-spacing: -0.025em; }
+.recapCount { fill: var(--muted); font-size: 16px; font-weight: 550; }
+.recapTask { fill: var(--fg); font-size: 19px; font-weight: 500; letter-spacing: -0.012em; }
+.recapTick { fill: none; stroke: #22a565; stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+
+.maya, .arjun { transform: translate(150px, 92px); }
+.maya, .arjun, .you { stroke: #fff; stroke-width: 1.4; stroke-linejoin: round; }
+.maya { fill: #0e7490; }
+.arjun { fill: #be185d; }
+.you { fill: #6d4ae0; }
+.maya text, .arjun text, .you text { fill: #fff; stroke: none; font-size: 15px; font-weight: 650; }
+
+@keyframes draw {
+  from { stroke-dashoffset: 1.05; }
+  to { stroke-dashoffset: 0; }
+}
+
+/* Maya and Arjun carry their notes in from outside the board. */
+@keyframes note-one {
+  0%, 25% { transform: translate(760px, 20px) rotate(9deg); }
+  33%, 53% { transform: translate(352px, 42px) rotate(-4deg); }
+  62%, 100% { transform: translate(34px, 350px) rotate(0deg); }
+}
+@keyframes note-two {
+  0%, 31% { transform: translate(770px, 330px) rotate(-10deg); }
+  39%, 55% { transform: translate(488px, 178px) rotate(5deg); }
+  64%, 100% { transform: translate(265px, 350px) rotate(0deg); }
+}
+/* Your note is pulled open from its corner, the way the note tool works. */
+@keyframes note-three {
+  0%, 40% { transform: translate(318px, 200px) scale(0); }
+  46%, 57% { transform: translate(318px, 200px) scale(1); }
+  66%, 100% { transform: translate(496px, 350px) scale(1); }
+}
+@keyframes task {
+  0%, 76% { opacity: 0; }
+  79%, 100% { opacity: 1; }
+}
+/* The recap comes up out of the finished flow. */
+@keyframes recap {
+  0%, 93% { opacity: 0; transform: translateY(120px) scale(0.5); }
+  98%, 100% { opacity: 1; transform: none; }
+}
+/* Follows the pencil, then the new note, then ticks the boxes. */
+@keyframes you {
+  0% { transform: translate(52px, 44px); animation-timing-function: linear; }
+  2.5% { transform: translate(296px, 40px); animation-timing-function: linear; }
+  4.2% { transform: translate(299px, 268px); animation-timing-function: linear; }
+  6% { transform: translate(50px, 271px); }
+  9% { transform: translate(74px, 98px); animation-timing-function: linear; }
+  10.5% { transform: translate(190px, 140px); animation-timing-function: linear; }
+  12.5% { transform: translate(74px, 170px); animation-timing-function: linear; }
+  14.5% { transform: translate(188px, 124px); }
+  16.5% { transform: translate(262px, 135px); }
+  19% { transform: translate(112px, 208px); }
+  19.7% { transform: translate(176px, 188px); animation-timing-function: linear; }
+  20.8% { transform: translate(262px, 228px); animation-timing-function: linear; }
+  21.8% { transform: translate(128px, 256px); animation-timing-function: linear; }
+  23% { transform: translate(232px, 194px); }
+  40% { transform: translate(318px, 200px); }
+  46%, 57% { transform: translate(508px, 322px); }
+  66%, 76% { transform: translate(650px, 446px); }
+  81% { transform: translate(57px, 444px); }
+  84.5% { transform: translate(70px, 438px); }
+  85.5% { transform: translate(288px, 444px); }
+  89% { transform: translate(301px, 438px); }
+  90% { transform: translate(519px, 444px); }
+  93.5%, 100% { transform: translate(532px, 438px); }
+}
+
+@media (max-width: 860px) {
+  .stage { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .board { order: -1; max-height: 52dvh; }
+  .copy h2 { max-width: none; margin-bottom: 14px; font-size: clamp(26px, 7vw, 38px); }
+}
+
+/* With motion, the stage stays in view while the section scrolls past behind it. */
+@media (prefers-reduced-motion: no-preference) {
+  .story { height: 460vh; }
+  .stage { position: sticky; top: 69px; height: calc(100dvh - 69px); }
+
+  .steps li { transition: opacity 260ms ease-out; opacity: 0.55; }
+  .steps[data-step="0"] li:nth-child(1),
+  .steps[data-step="1"] li:nth-child(2),
+  .steps[data-step="2"] li:nth-child(3),
+  .steps[data-step="3"] li:nth-child(4) { opacity: 1; }
+
+  @media (max-width: 860px) {
+    .stage { align-content: center; }
+    /* One step at a time, in the same place. */
+    .steps li { grid-area: 1 / 1; opacity: 0; }
+  }
+}
