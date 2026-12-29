@@ -1,4 +1,5 @@
 import "@/styles/globals.css";
+import "@/styles/board.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { AccountDialog } from "@/components/Common/AccountDialog";
@@ -30,7 +31,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   // Pinch-to-zoom allowed for mobile accessibility
-  themeColor: "#010409"
+  themeColor: "#0e0b18"
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

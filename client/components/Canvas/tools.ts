@@ -6,8 +6,8 @@ export const TOOL_OPTIONS: Array<{
   shortcut: string;
   icon: string;
 }> = [
-  { id: "pan", label: "Hand (Panning tool)", shortcut: "H", icon: "✋" },
-  { id: "select", label: "Selection", shortcut: "V", icon: "↖" },
+  { id: "pan", label: "Move board", shortcut: "H", icon: "✋" },
+  { id: "select", label: "Select", shortcut: "V", icon: "↖" },
   { id: "rectangle", label: "Rectangle", shortcut: "R", icon: "▭" },
   { id: "diamond", label: "Diamond", shortcut: "D", icon: "◇" },
   { id: "circle", label: "Ellipse", shortcut: "O", icon: "◯" },
@@ -15,9 +15,9 @@ export const TOOL_OPTIONS: Array<{
   { id: "line", label: "Line", shortcut: "L", icon: "—" },
   { id: "pencil", label: "Draw", shortcut: "P", icon: "✏️" },
   { id: "text", label: "Text", shortcut: "T", icon: "T" },
-  { id: "sticky", label: "Sticky Note", shortcut: "N", icon: "🗒" },
-  { id: "image", label: "Insert Image", shortcut: "I", icon: "🖼" },
+  { id: "sticky", label: "Note", shortcut: "N", icon: "🗒" },
+  { id: "image", label: "Image", shortcut: "I", icon: "🖼" },
   { id: "eraser", label: "Eraser", shortcut: "E", icon: "⌫" },
-  { id: "laser", label: "Laser Pointer", shortcut: "K", icon: "✦" },
+  { id: "laser", label: "Laser pointer", shortcut: "K", icon: "✦" },
   { id: "comment", label: "Comment", shortcut: "C", icon: "💬" }
 ];

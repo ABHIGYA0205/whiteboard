@@ -57,6 +57,9 @@ function getStrokeBounds(points: Point[]): Bounds {
   return bounds;
 }
 
+/** The empty board. Keep it in step with --canvas-bg in globals.css. */
+export const BOARD_BACKGROUND = { dark: "#0e0b18", light: "#faf9ff" } as const;
+
 export function getNormalizedBounds(element: WhiteboardElement): Bounds {
   if (element.type === "pencil" && element.points?.length) return getStrokeBounds(element.points);
 
@@ -124,6 +127,14 @@ export function createElement(
     points: type === "pencil" ? [start] : [],
     ...(type === "text" || isSticky ? { text: "", fontSize: isSticky ? 18 : 24 } : {})
   };
+}
+
+/** Text in a shape has the color of its outline. On a solid fill that can be unreadable, so there it is dark or white. */
+export function getLabelColor(element: WhiteboardElement, theme: "dark" | "light"): string {
+  const fill = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(element.fillColor ?? "");
+  if (!fill || element.fillStyle === "semi") return getContrastStrokeColor(element.strokeColor, theme);
+  const [red, green, blue] = fill.slice(1).map((part) => parseInt(part, 16));
+  return (red * 299 + green * 587 + blue * 114) / 1000 >= 140 ? "#1c1042" : "#ffffff";
 }
 
 export function updateElementDraft(
@@ -247,7 +258,7 @@ export function drawElement(
     strokeOutline();
 
     if (!hideText && element.text) {
-      drawShapeText(context, element.text, bounds, effectiveStrokeColor, element.fontSize || 16);
+      drawShapeText(context, element.text, bounds, getLabelColor(element, theme), element.fontSize || 16);
     }
   }
 
@@ -267,7 +278,7 @@ export function drawElement(
     strokeOutline();
 
     if (!hideText && element.text) {
-      drawShapeText(context, element.text, bounds, effectiveStrokeColor, element.fontSize || 16);
+      drawShapeText(context, element.text, bounds, getLabelColor(element, theme), element.fontSize || 16);
     }
   }
 
@@ -287,7 +298,7 @@ export function drawElement(
     }
     strokeOutline();
     if (!hideText && element.text) {
-      drawShapeText(context, element.text, bounds, effectiveStrokeColor, element.fontSize || 16);
+      drawShapeText(context, element.text, bounds, getLabelColor(element, theme), element.fontSize || 16);
     }
   }
 

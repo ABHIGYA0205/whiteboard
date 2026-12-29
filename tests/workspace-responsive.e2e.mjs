@@ -134,7 +134,7 @@ try {
     await page.getByRole("button", { name: "Active collaborators" }).click();
     await checkModal("Active Collaborators");
     await openTool("Open Whiteboard Templates");
-    await checkModal("Templates Gallery");
+    await checkModal("Templates");
     await openTool(/Generate editable diagram from text prompt|AI Prompt to Diagram/);
     await checkModal("AI Diagram Architect");
     await openTool(/Generate image/);

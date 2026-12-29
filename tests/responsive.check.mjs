@@ -1,6 +1,6 @@
 import { chromium } from "playwright";
 
-const WIDTHS = [320, 390, 480, 768, 820, 1024, 1280, 1440];
+const WIDTHS = [320, 390, 480, 600, 759, 760, 820, 1024, 1279, 1280, 1440, 1920];
 const HEIGHT = 844;
 const API_URL = process.env.API_URL || "http://127.0.0.1:4001";
 const BASE_URL = process.env.BASE_URL || "http://localhost:3000";
@@ -106,7 +106,7 @@ async function checkWidths(browser, id, ownerToken) {
       rowResult.toolsInsideViewport = allButtonsInside;
 
       // If mobile, check that More button opens popover and remaining tools are reachable
-      if (width <= 1024) {
+      if (width < 760) {
         const moreBtn = page.locator('.tool-more-btn:visible');
         if (await moreBtn.count() > 0) {
           await moreBtn.click();
@@ -123,20 +123,20 @@ async function checkWidths(browser, id, ownerToken) {
 
       // 4. Properties panel test
       // Ensure properties panel is open
-      const propToggleBtn = page.locator('button[aria-label="Toggle stroke and fill properties"]:visible');
-      let propPanel = page.locator('.excalidraw-properties-panel');
+      const propToggleBtn = page.locator('button[aria-label="Color and style"]:visible');
+      let propPanel = page.locator('.style-tray');
       if (await propPanel.count() === 0 || !(await propPanel.isVisible())) {
         await propToggleBtn.click();
-        await page.waitForSelector('.excalidraw-properties-panel', { state: 'visible', timeout: 3000 });
+        await page.waitForSelector('.style-tray', { state: 'visible', timeout: 3000 });
       }
 
-      const panelBox = await page.locator('.excalidraw-properties-panel').boundingBox();
+      const panelBox = await page.locator('.style-tray').boundingBox();
       const currentToolbarBox = await page.locator('.top-toolbar').boundingBox();
       const panelToolbarIntersect = boxesIntersect(panelBox, currentToolbarBox);
 
       // Verify last control is reachable inside panel's scroll area
       const isLastControlReachable = await page.evaluate(() => {
-        const panel = document.querySelector('.excalidraw-properties-panel');
+        const panel = document.querySelector('.style-tray');
         if (!panel) return false;
         panel.scrollTop = panel.scrollHeight;
         // Check if last element in panel is visible in viewport/scroll area
@@ -149,13 +149,26 @@ async function checkWidths(browser, id, ownerToken) {
 
       rowResult.propertiesNoIntersect = !panelToolbarIntersect && isLastControlReachable;
 
+      // The style tray must leave most of the board free, and undo has to be in reach at every width.
+      const isSmall = panelBox.height <= HEIGHT * 0.3;
+      const canUndo = await page.getByRole("button", { name: "Undo", exact: true }).filter({ visible: true }).count() === 1;
+      if (!isSmall || !canUndo) rowResult.propertiesNoIntersect = false;
+
+      // The menu fits on the screen and none of its lines wraps.
+      await page.getByRole("button", { name: "Open menu" }).click();
+      const menu = page.locator(".sidebar-panel");
+      const menuBox = await menu.boundingBox();
+      const tallest = await menu.locator(".menu-item, .menu-row").evaluateAll((rows) => Math.max(...rows.map((row) => row.offsetHeight)));
+      if (menuBox.x < 0 || menuBox.x + menuBox.width > width || menuBox.y + menuBox.height > HEIGHT || tallest > 48) rowResult.noHScroll = false;
+      await page.keyboard.press("Escape");
+
       // 5. Select a tool with one tap and ensure it gets active class
       const pencilBtn = page.locator('button[aria-label*="Draw tool"]:visible');
       await pencilBtn.click();
       const isPencilActive = await pencilBtn.evaluate((el) => el.classList.contains('active'));
 
       // Test swatch single-tap without hover requirement
-      const swatchBtn = page.locator('.color-swatch-btn:visible').first();
+      const swatchBtn = page.locator('.style-tray button[aria-label^="Line:"]:visible').nth(2);
       let swatchClickable = true;
       if (await swatchBtn.count() > 0) {
         try {

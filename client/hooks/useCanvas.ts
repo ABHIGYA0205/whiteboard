@@ -15,6 +15,7 @@ import {
   moveElements,
   resizeElement,
   resizeElementsGroup,
+  BOARD_BACKGROUND,
   topElementAt,
   updateElementDraft,
   getNormalizedBounds
@@ -108,7 +109,7 @@ type InteractionState =
 type PointerSample = Pick<PointerEvent, "clientX" | "clientY">;
 type PointerMove = PointerSample & Pick<PointerEvent, "buttons">;
 
-const GRID_SIZE = 48;
+const GRID_SIZE = 24;
 // Samples closer than this (in screen pixels) add nothing visible to a stroke.
 const MIN_SAMPLE_DISTANCE = 0.75;
 // A shape smaller than this (in screen pixels) comes from a click, not from drawing.
@@ -307,7 +308,7 @@ export function useCanvas({
 
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
     context.clearRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = theme === "dark" ? "#010409" : "#f8fafc";
+    context.fillStyle = BOARD_BACKGROUND[theme];
     context.fillRect(0, 0, canvas.width, canvas.height);
 
     context.save();
@@ -975,32 +976,19 @@ function drawGrid(
   viewport: { x: number; y: number; zoom: number },
   theme: "dark" | "light" = "dark"
 ) {
-  const startX = -viewport.x / viewport.zoom;
-  const startY = -viewport.y / viewport.zoom;
-  const endX = startX + width / viewport.zoom;
-  const endY = startY + height / viewport.zoom;
+  // Dots, like on dotted paper. Zoomed out, only every second or fourth one is drawn, so they never crowd.
+  let step = GRID_SIZE;
+  while (step * viewport.zoom < 22) step *= 2;
+  const size = (step * viewport.zoom < 60 ? 1.7 : 2.4) / viewport.zoom;
+  const startX = Math.floor(-viewport.x / viewport.zoom / step) * step;
+  const startY = Math.floor(-viewport.y / viewport.zoom / step) * step;
+  const endX = (width - viewport.x) / viewport.zoom;
+  const endY = (height - viewport.y) / viewport.zoom;
 
   context.beginPath();
-  context.strokeStyle = theme === "dark" ? "rgba(255, 255, 255, 0.06)" : "rgba(0, 0, 0, 0.06)";
-  context.lineWidth = 1 / viewport.zoom;
-
-  for (
-    let x = Math.floor(startX / GRID_SIZE) * GRID_SIZE;
-    x <= endX;
-    x += GRID_SIZE
-  ) {
-    context.moveTo(x, startY);
-    context.lineTo(x, endY);
+  for (let x = startX; x <= endX; x += step) {
+    for (let y = startY; y <= endY; y += step) context.rect(x - size / 2, y - size / 2, size, size);
   }
-
-  for (
-    let y = Math.floor(startY / GRID_SIZE) * GRID_SIZE;
-    y <= endY;
-    y += GRID_SIZE
-  ) {
-    context.moveTo(startX, y);
-    context.lineTo(endX, y);
-  }
-
-  context.stroke();
+  context.fillStyle = theme === "dark" ? "rgba(196, 181, 253, 0.2)" : "rgba(84, 56, 170, 0.2)";
+  context.fill();
 }
