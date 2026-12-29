@@ -85,8 +85,10 @@ workspaceRouter.post("/:id/attach", authorized(async (req, res, space) => {
 
 workspaceRouter.post("/:id/open/:board", authorized(async (req, res, space, owner) => {
   const id = String(req.params.board);
-  if (!await BoardModel.exists({ id, workspace: space.id })) return res.sendStatus(404);
-  res.json({ token: signBoardToken(id, owner ? "owner" : "editor", owner ? 168 : 8) });
+  const board = await BoardModel.findOne({ id, workspace: space.id }, "linkResets -_id").lean();
+  if (!board) return res.sendStatus(404);
+  // Resetting a board's links is about links that were passed on. The team can always open its boards again.
+  res.json({ token: signBoardToken(id, owner ? "owner" : "editor", owner ? 168 : 8, board.linkResets ?? 0) });
 }, false));
 
 workspaceRouter.post("/:id/save/:board", authorized(async (req, res, space) => {

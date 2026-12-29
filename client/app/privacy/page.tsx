@@ -14,7 +14,7 @@ export default function PrivacyPage() {
       <h2>On every board</h2>
       <p>The server stores what is on the board: drawings, text, images and the title. Anyone with a link to a board can
         see it, or edit it if the link allows that. The name you choose is shown to the people on the board with you. The
-        owner can delete a board at any time.</p>
+        owner can end all links to a board, or delete it, at any time.</p>
 
       <h2>In your browser</h2>
       <p>Your browser keeps the keys to your boards, your recent boards, your name and your theme. There are no

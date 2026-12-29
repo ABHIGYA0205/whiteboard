@@ -9,7 +9,8 @@ import {
   applyBoardOpsController,
   uploadImageController,
   claimBoardController,
-  shareBoardController
+  shareBoardController,
+  resetLinksController
 } from "../controllers/board.controller";
 import { rateLimiter } from "../middlewares/rateLimiter";
 
@@ -35,6 +36,7 @@ const uploadLimiter = rateLimiter({ windowMs: 60 * 1000, max: 40, message: "Too 
 boardRouter.post("/upload", uploadLimiter, uploadImageController);
 boardRouter.post("/:id/claim", claimBoardController);
 boardRouter.post("/:id/share", shareBoardController);
+boardRouter.post("/:id/share/reset", resetLinksController);
 boardRouter.get("/:id", getBoardController);
 boardRouter.patch("/:id", renameBoardController);
 boardRouter.put("/:id", updateBoardController);

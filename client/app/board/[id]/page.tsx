@@ -87,6 +87,7 @@ export default function BoardPage({ params }: BoardPageProps) {
   const [isViewer, setIsViewer] = useState(false);
   const [boardRole, setBoardRole] = useState<BoardRole | null>(null);
   const [isUnauthenticated, setIsUnauthenticated] = useState(false);
+  const [linkWasReset, setLinkWasReset] = useState(false);
   const [pastedLinkInput, setPastedLinkInput] = useState("");
   const flushSave = useRef<(() => void) | null>(null);
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">("saved");
@@ -201,6 +202,11 @@ export default function BoardPage({ params }: BoardPageProps) {
         setLoadError("Board not found.");
         return;
       }
+      if (code === "LINK_RESET") {
+        setLinkWasReset(true);
+        // Do not leave the board on the screen of someone who may no longer see it.
+        loadBoard([]);
+      }
       setIsViewer(true);
       setIsLocked(true);
       setIsUnauthenticated(true);
@@ -211,6 +217,7 @@ export default function BoardPage({ params }: BoardPageProps) {
     const controller = new AbortController();
     setLoadError(null);
     setIsUnauthenticated(false);
+    setLinkWasReset(false);
     setSaveStatus("saved");
     setSaveError(null);
     setIsReconnecting(false);
@@ -257,6 +264,7 @@ export default function BoardPage({ params }: BoardPageProps) {
         if (controller.signal.aborted) return;
         loadBoard([]);
         if (error?.status === 401) {
+          setLinkWasReset(error.code === "LINK_RESET");
           setIsViewer(true);
           setIsLocked(true);
           setIsUnauthenticated(true);
@@ -314,6 +322,10 @@ export default function BoardPage({ params }: BoardPageProps) {
       } catch (error: any) {
         if (controller.signal.aborted) return;
         if (error?.status === 401 || error?.status === 403) {
+          if (error.code === "LINK_RESET") {
+            setLinkWasReset(true);
+            loadBoard([]);
+          }
           setIsViewer(true);
           setIsLocked(true);
           setIsUnauthenticated(true);
@@ -347,7 +359,7 @@ export default function BoardPage({ params }: BoardPageProps) {
       window.clearInterval(interval);
       window.removeEventListener("online", saveOnReconnect);
     };
-  }, [boardId, loadedBoardId, isViewer, loadError, setIsLocked]);
+  }, [boardId, loadedBoardId, isViewer, loadBoard, loadError, setIsLocked]);
 
   const handleClear = () => {
     const prev = useBoardStore.getState().elements;
@@ -532,7 +544,9 @@ export default function BoardPage({ params }: BoardPageProps) {
         <div className="readonly-banner" data-locked={isUnauthenticated}>
           <span className="readonly-dot" aria-hidden="true" />
           <span>{isUnauthenticated
-            ? "Ask the board owner for a valid invite link."
+            ? linkWasReset
+              ? "The owner has reset the links to this board. Ask them for a new one."
+              : "Ask the board owner for a valid invite link."
             : "You have view-only access to this board."}</span>
           {isUnauthenticated && (
             <form onSubmit={(event) => {

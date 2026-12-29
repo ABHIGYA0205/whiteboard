@@ -1,10 +1,14 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { X, Share2, Copy, Check, Eye, Edit3, AlertCircle } from "lucide-react";
+import { X, Share2, Copy, Check, Eye, Edit3, AlertCircle, RotateCcw } from "lucide-react";
 import { useBoardStore } from "@/store/boardStore";
 import { getToken, decodeRole } from "@/lib/boardAuth";
-import { createShareLink } from "@/lib/api";
+import { createShareLink, resetShareLinks } from "@/lib/api";
+import styles from "./ShareModal.module.css";
+
+const createLinks = (boardId: string) =>
+  Promise.all([createShareLink(boardId, "viewer"), createShareLink(boardId, "editor")]);
 
 type ShareModalProps = {
   isOpen: boolean;
@@ -22,6 +26,7 @@ export function ShareModal({ isOpen, onClose, boardId, isViewer = false }: Share
   const [editorUrl, setEditorUrl] = useState<string>("");
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [resetStep, setResetStep] = useState<"idle" | "confirm" | "working" | "done">("idle");
 
   const token = getToken(boardId);
   const canShare = !isViewer && decodeRole(token) === "owner";
@@ -35,8 +40,9 @@ export function ShareModal({ isOpen, onClose, boardId, isViewer = false }: Share
     setCopiedType(null);
     setViewerUrl("");
     setEditorUrl("");
+    setResetStep("idle");
 
-    Promise.all([createShareLink(boardId, "viewer"), createShareLink(boardId, "editor")])
+    createLinks(boardId)
       .then(([viewer, editor]) => {
         if (!cancelled) {
           setViewerUrl(viewer.url);
@@ -73,6 +79,33 @@ export function ShareModal({ isOpen, onClose, boardId, isViewer = false }: Share
       setCopiedType(type);
     } catch {
       setErrorMessage("Select the link and copy it manually.");
+    }
+  };
+
+  const handleReset = async () => {
+    setResetStep("working");
+    setErrorMessage(null);
+    setCopiedType(null);
+    try {
+      await resetShareLinks(boardId);
+    } catch {
+      setResetStep("idle");
+      setErrorMessage("Could not reset the links. The current links still work. Try again.");
+      return;
+    }
+    // The links on screen are dead from here on, so they go even if new ones cannot be made right now.
+    setViewerUrl("");
+    setEditorUrl("");
+    setResetStep("done");
+    setIsLoading(true);
+    try {
+      const [viewer, editor] = await createLinks(boardId);
+      setViewerUrl(viewer.url);
+      setEditorUrl(editor.url);
+    } catch {
+      setErrorMessage("The old links no longer work, but new ones could not be made. Close this dialog and try again.");
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -308,6 +341,29 @@ export function ShareModal({ isOpen, onClose, boardId, isViewer = false }: Share
               </div>
             </div>
 
+            <div className={styles.reset} role="status">
+              {resetStep === "confirm" || resetStep === "working" ? (
+                <>
+                  <p>
+                    <strong>Reset both links?</strong> All links you have shared stop working, and everyone who joined with
+                    one leaves the board now. The board itself does not change.
+                  </p>
+                  <div>
+                    <button className={styles.confirm} disabled={resetStep === "working"} onClick={() => void handleReset()}>
+                      {resetStep === "working" ? "Resetting…" : "Reset links"}
+                    </button>
+                    <button autoFocus disabled={resetStep === "working"} onClick={() => setResetStep("idle")}>Keep links</button>
+                  </div>
+                </>
+              ) : resetStep === "done" ? (
+                <p className={styles.done}><Check size={16} /> The old links no longer work. Share the new ones above.</p>
+              ) : (
+                <>
+                  <p>Shared a link with the wrong person?</p>
+                  <button disabled={isLoading} onClick={() => setResetStep("confirm")}><RotateCcw size={15} /> Reset links…</button>
+                </>
+              )}
+            </div>
           </div>
         )}
       </div>

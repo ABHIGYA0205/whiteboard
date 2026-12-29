@@ -89,6 +89,7 @@ jobs:
           node tests/home-motion.e2e.mjs
           node tests/accounts.e2e.mjs
           node tests/link-previews.e2e.mjs
+          node tests/reset-links.e2e.mjs
           restart_api
           BASE_URL=http://127.0.0.1:3001 node tests/multi-editor.e2e.mjs
           node tests/responsive.check.mjs

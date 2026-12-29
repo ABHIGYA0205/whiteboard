@@ -78,6 +78,8 @@ export type BoardDocument = {
   /** Set on creation when a session was sent: whether the board was saved to that account. */
   inAccount?: boolean;
   shareToken?: string;
+  /** How often the owner has reset the invite links. Links made before the last reset no longer work. */
+  linkResets?: number;
   backgroundColor?: string;
   /** Ids of elements that were explicitly deleted (tombstones). */
   deletedElementIds?: string[];

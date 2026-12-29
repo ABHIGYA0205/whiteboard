@@ -154,6 +154,11 @@ export function createShareLink(
   );
 }
 
+/** Ends all invite links made so far, and disconnects everyone who came in through one. */
+export function resetShareLinks(id: string) {
+  return request<{ ok: true }>(`/board/${id}/share/reset`, { method: "POST" }, id);
+}
+
 export function getBoard(id: string, signal?: AbortSignal): Promise<BoardDocument> {
   return request<BoardDocument>(`/board/${id}`, { signal }, id);
 }
