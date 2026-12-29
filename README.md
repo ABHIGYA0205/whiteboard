@@ -229,6 +229,10 @@ For a production server, set `NODE_ENV=production`, a stable random `BOARD_SECRE
 
 Open Actions → AI summary. Add a transcript if you have one, then generate and review the editable draft. The [browser Summarizer API](https://developer.chrome.com/docs/ai/summarizer-api) runs locally when supported. A model download may be necessary. Generation uses the first 12,000 characters of combined notes and board text. If unavailable, the labeled outline shows the first eight unique lines. Both paths append the complete checklist directly from the board.
 
+### Link previews
+
+Chat apps show a picture for a shared link: `client/app/opengraph-image.png` for the site, and `client/app/board/opengraph-image.png` for every board. An invite link is a key, so its preview never names the board. After changing the design, run `node scripts/link-previews.mjs`.
+
 ### Optional accounts
 
 Nobody has to sign in. Guests can create, share and join boards, and their browser keeps the keys. Signing in with Google adds one thing: the person's boards open on every device. Without the two settings below, the sign-in button is hidden and the app is guest-only.
