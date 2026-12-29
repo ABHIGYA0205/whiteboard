@@ -82,6 +82,8 @@ type BoardState = {
   setStrokeWidth: (width: number) => void;
   setStrokeStyle: (style: "solid" | "dashed" | "dotted") => void;
   setFillStyle: (style: "transparent" | "semi" | "solid") => void;
+  /** Picks a fill color and makes sure that it shows, or takes the fill away. */
+  setFill: (color: string) => void;
   setRoughness: (roughness: number) => void;
   setRoundness: (roundness: boolean) => void;
   setOpacity: (opacity: number) => void;
@@ -326,7 +328,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   laserPoints: [],
   theme: "dark",
   isLocked: false,
-  isPropertiesOpen: typeof window !== "undefined" ? window.innerWidth >= 1280 : true,
+  isPropertiesOpen: typeof window !== "undefined" ? window.innerWidth >= 760 : true,
   setIsPropertiesOpen: (isPropertiesOpen) => set({ isPropertiesOpen }),
   togglePropertiesOpen: () => set((state) => ({ isPropertiesOpen: !state.isPropertiesOpen })),
   setIsLocked: (isLocked) => set({ isLocked }),
@@ -372,6 +374,15 @@ export const useBoardStore = create<BoardState>((set, get) => ({
     set((state) => {
       if (state.selectedElementIds.length === 0 || state.tool !== "select") return { fillStyle };
       return { fillStyle, ...styleLocal(state, { fillStyle }) };
+    }),
+  setFill: (fillColor) =>
+    set((state) => {
+      const isSee = (state.selectedElementIds.length === 1 && state.tool === "select"
+        ? state.elements.find(({ id }) => id === state.selectedElementIds[0])?.fillStyle
+        : state.fillStyle) === "semi";
+      const change = { fillColor, fillStyle: fillColor === "transparent" ? "transparent" : isSee ? "semi" : "solid" } as const;
+      if (state.selectedElementIds.length === 0 || state.tool !== "select") return change;
+      return { ...change, ...styleLocal(state, change) };
     }),
   setRoughness: (roughness) =>
     set((state) => {

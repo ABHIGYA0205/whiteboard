@@ -126,7 +126,7 @@ export function ShareModal({ isOpen, onClose, boardId, isViewer = false }: Share
     >
       <div
         style={{
-          background: isLight ? "#ffffff" : "#181824",
+          background: isLight ? "#ffffff" : "#1a1628",
           border: isLight ? "1px solid rgba(0, 0, 0, 0.12)" : "1px solid rgba(255, 255, 255, 0.12)",
           borderRadius: "16px",
           width: "100%",

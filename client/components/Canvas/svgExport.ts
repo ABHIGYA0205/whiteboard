@@ -1,6 +1,6 @@
 import type { WhiteboardElement } from "@shared/types";
 import { resolveImageUrl } from "@/lib/api";
-import { getCombinedBounds, getContrastStrokeColor, getNormalizedBounds, wrapShapeText } from "./drawingUtils";
+import { getCombinedBounds, getContrastStrokeColor, getLabelColor, getNormalizedBounds, wrapShapeText } from "./drawingUtils";
 import { isRough, SvgPath, tracePencil, traceRough } from "./strokePath";
 import { BOARD_TEXT_FONT, NOTE_FONT, textMeasurer, wrapText } from "./textLayout";
 
@@ -109,7 +109,7 @@ function elementToSvg(element: WhiteboardElement, theme: "dark" | "light"): stri
     const lineHeight = fontSize * 1.3;
     const lines = wrapShapeText(element.text, width, fontSize);
     parts.push(textLines(lines, x + width / 2, y + height / 2 - ((lines.length - 1) * lineHeight) / 2 + fontSize * 0.35, lineHeight,
-      { fill: color, "font-family": NOTE_FONT, "font-size": fontSize, "font-weight": 600, "text-anchor": "middle" }));
+      { fill: getLabelColor(element, theme), "font-family": NOTE_FONT, "font-size": fontSize, "font-weight": 600, "text-anchor": "middle" }));
   }
   return parts.join("");
 }

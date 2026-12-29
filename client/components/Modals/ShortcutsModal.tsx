@@ -38,10 +38,10 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
         { label: "Line", keys: ["L"] },
         { label: "Arrow", keys: ["A"] },
         { label: "Text", keys: ["T"] },
-        { label: "Sticky Note", keys: ["N"] },
-        { label: "Insert Image", keys: ["I"] },
+        { label: "Note", keys: ["N"] },
+        { label: "Image", keys: ["I"] },
         { label: "Eraser", keys: ["E"] },
-        { label: "Laser Pointer", keys: ["K"] },
+        { label: "Laser pointer", keys: ["K"] },
         { label: "Comment", keys: ["C"] },
         { label: "Style Panel", keys: ["S"] }
       ]
@@ -106,7 +106,7 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
     >
       <div
         style={{
-          background: isLight ? "#ffffff" : "#181824",
+          background: isLight ? "#ffffff" : "#1a1628",
           border: isLight ? "1px solid rgba(0, 0, 0, 0.12)" : "1px solid rgba(255, 255, 255, 0.12)",
           borderRadius: "16px",
           width: "100%",

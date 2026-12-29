@@ -71,7 +71,7 @@ try {
   const gap = await fitOption.evaluate((button) =>
     button.querySelector("span").getBoundingClientRect().left - button.querySelector("svg").getBoundingClientRect().right
   );
-  assert.ok(Math.abs(gap - 10) < 1);
+  assert.ok(Math.abs(gap - 11) < 1);
   await fitOption.click();
   await page.waitForFunction(() => window.canvasQa.text.some(({ value, x }) => value === "A clear line" && x > 460 && x < 860));
   const rendered = await page.evaluate(() => window.canvasQa.text.find(({ value }) => value === "A clear line"));

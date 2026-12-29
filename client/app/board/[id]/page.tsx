@@ -8,7 +8,7 @@ import { CommentWindow } from "@/components/Comments/CommentWindow";
 import { getCombinedBounds, isElementVisible } from "@/components/Canvas/drawingUtils";
 import { Toolbar } from "@/components/Toolbar";
 import { Sidebar } from "@/components/Sidebar";
-import { PropertiesPanel } from "@/components/PropertiesPanel";
+import { StyleTray } from "@/components/StyleTray";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { deleteBoardRemote, getBoard, saveBoardChanges, claimBoard, renameBoard } from "@/lib/api";
 import { openAccountBoard } from "@/store/accountStore";
@@ -48,17 +48,16 @@ type BoardPageProps = {
 function fitBoardContent(elements: WhiteboardElement[]) {
   const bounds = getCombinedBounds(elements);
   if (!bounds) return;
-  const canvas = document.querySelector(".board-canvas")?.getBoundingClientRect();
-  const panel = document.querySelector(".excalidraw-properties-panel")?.getBoundingClientRect();
-  const width = canvas?.width ?? window.innerWidth;
-  const height = canvas?.height ?? window.innerHeight;
+  // The board fills the window. Content goes into the part that no bar covers.
+  const width = window.innerWidth;
+  const height = window.innerHeight;
   const margin = width < 600 ? 20 : 32;
-  const compact = width < 1280;
-  const top = 74;
-  const left = panel && !compact ? panel.right - (canvas?.left ?? 0) + margin : margin;
-  const panelTop = panel ? panel.top - (canvas?.top ?? 0) - margin : height;
-  const bottom = Math.max(top + 40, Math.min(height - 76, compact ? panelTop : height));
-  const frameWidth = Math.max(40, width - left - margin);
+  const tray = document.querySelector(".style-tray")?.getBoundingClientRect();
+  const isTrayOnTop = tray && tray.top < height / 2;
+  const top = (isTrayOnTop ? tray.bottom : 64) + 14;
+  const bottom = Math.max(top + 40, (tray && !isTrayOnTop ? tray.top : height - 68) - 14);
+  const left = margin;
+  const frameWidth = Math.max(40, width - margin * 2);
   const frameHeight = bottom - top;
   const zoom = Math.min(1, frameWidth / bounds.width, frameHeight / bounds.height);
   useBoardStore.getState().setViewport({
@@ -82,7 +81,6 @@ export default function BoardPage({ params }: BoardPageProps) {
   const setZoom = useBoardStore((state) => state.setZoom);
   const presenceUsers = useBoardStore((state) => state.presenceUsers);
   const currentUserId = useBoardStore((state) => state.currentUserId);
-  const theme = useBoardStore((state) => state.theme);
   const setIsLocked = useBoardStore((state) => state.setIsLocked);
 
   const [loadedBoardId, setLoadedBoardId] = useState<string | null>(null);
@@ -480,16 +478,6 @@ export default function BoardPage({ params }: BoardPageProps) {
   return (
     <main
       className="board-shell"
-      style={{
-        position: "fixed",
-        inset: 0,
-        width: "100vw",
-        height: "100dvh",
-        overflow: "hidden",
-        background: "#0c0d14",
-        margin: 0,
-        padding: 0
-      }}
     >
       {/* Top-Left: Minimal hamburger menu + board title + mobile undo/redo */}
       <div className="top-left-nav">
@@ -507,44 +495,18 @@ export default function BoardPage({ params }: BoardPageProps) {
           onFit={() => fitBoardContent(useBoardStore.getState().elements)}
           onShowShortcuts={() => setIsShortcutsOpen(true)}
         />
-        <div className="board-title-group" style={{ display: "flex", alignItems: "center", gap: "6px", marginLeft: "2px" }}>
+        <div className="board-title-group">
           <CanvasFlowLogo size={22} />
           {titleEditor}
         </div>
-        <div className="mobile-header-actions">
-          <button
-            className="mobile-header-btn"
-            onClick={handleUndo}
-            disabled={!canUndo}
-            style={{ opacity: canUndo ? 1 : 0.35 }}
-            title="Undo"
-            aria-label="Undo"
-          >
-            <Undo2 size={16} />
-          </button>
-          <button
-            className="mobile-header-btn"
-            onClick={handleRedo}
-            disabled={!canRedo}
-            style={{ opacity: canRedo ? 1 : 0.35 }}
-            title="Redo"
-            aria-label="Redo"
-          >
-            <Redo2 size={16} />
-          </button>
+        {/* On a wide screen these are at the bottom left. */}
+        <div className="header-actions">
+          <button type="button" onClick={handleUndo} disabled={!canUndo} title="Undo" aria-label="Undo"><Undo2 size={18} /></button>
+          <button type="button" onClick={handleRedo} disabled={!canRedo} title="Redo" aria-label="Redo"><Redo2 size={18} /></button>
+          <button type="button" className="header-zoom" onClick={() => setZoom(zoom / 1.25)} title="Zoom out" aria-label="Zoom out"><Minus size={16} /></button>
+          <button type="button" className="header-zoom header-zoom-value" onClick={() => resetViewport()} title="Reset zoom to 100%" aria-label="Reset zoom">{Math.round(zoom * 100)}%</button>
+          <button type="button" className="header-zoom" onClick={() => setZoom(zoom * 1.25)} title="Zoom in" aria-label="Zoom in"><Plus size={16} /></button>
         </div>
-      </div>
-
-      {/* Mobile Center: Quick Zoom indicator & 100% reset */}
-      <div className="mobile-center-nav">
-        <button
-          className="mobile-zoom-pill"
-          onClick={() => resetViewport()}
-          title="Reset zoom to 100%"
-          aria-label="Reset zoom"
-        >
-          {Math.round(zoom * 100)}%
-        </button>
       </div>
 
       {isViewer && (
@@ -581,7 +543,7 @@ export default function BoardPage({ params }: BoardPageProps) {
         onOpenAiDiagram={() => setIsAiDiagramOpen(true)}
         isViewer={isViewer}
       />
-      {!isViewer && <PropertiesPanel collaboration={collaboration} />}
+      {!isViewer && <StyleTray emitReplace={collaboration.emitReplace} />}
 
       {/* Top-Right Collaboration & Share Bar */}
       <div className="top-presence-bar">
@@ -644,7 +606,7 @@ export default function BoardPage({ params }: BoardPageProps) {
                         justifyContent: "center",
                         fontSize: "11px",
                         fontWeight: 700,
-                        border: theme === "light" ? "2px solid #ffffff" : "2px solid #181824",
+                        border: "2px solid var(--panel-bg)",
                         marginLeft: idx === 0 ? 0 : "-8px",
                         boxShadow: "0 2px 6px rgba(0,0,0,0.25)",
                         transition: "transform 0.15s ease",
@@ -671,7 +633,7 @@ export default function BoardPage({ params }: BoardPageProps) {
                       justifyContent: "center",
                       fontSize: "10px",
                       fontWeight: 700,
-                      border: theme === "light" ? "2px solid #ffffff" : "2px solid #181824",
+                      border: "2px solid var(--panel-bg)",
                       marginLeft: "-8px",
                       boxShadow: "0 2px 6px rgba(0,0,0,0.25)",
                       zIndex: 4
@@ -708,22 +670,8 @@ export default function BoardPage({ params }: BoardPageProps) {
           title="Share Board"
           aria-label="Share Board Link"
           className="share-header-button"
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "5px",
-            background: "#6366f1",
-            color: "#ffffff",
-            border: "none",
-            borderRadius: "9999px",
-            padding: "5px 12px",
-            fontSize: "11px",
-            fontWeight: 600,
-            cursor: "pointer",
-            boxShadow: "0 2px 8px rgba(99, 102, 241, 0.4)"
-          }}
         >
-          <Share2 size={13} />
+          <Share2 size={16} />
           <span className="share-btn-text">Share</span>
         </button>
       </div>
@@ -792,11 +740,11 @@ export default function BoardPage({ params }: BoardPageProps) {
         <div className="control-group">
           <button className="control-button" onClick={() => setOrganizer("find")}
             aria-label="Find on board" title="Find on board (Cmd/Ctrl+F)"><Search size={16} /></button>
-          <button className="control-button" style={{ width: "auto", gap: 6, paddingInline: 9, fontSize: 12 }}
+          <button className="control-button" data-wide="true"
             onClick={() => setOrganizer("actions")} title="View action items" aria-label="Action items">
             <ListChecks size={17} /> Actions
           </button>
-          <button className="control-button" style={{ width: "auto", gap: 6, paddingInline: 9, fontSize: 12 }}
+          <button className="control-button" data-wide="true"
             onClick={() => setIsCommentListOpen(true)} title="All comments" aria-label={`Comments, ${openComments} open`}>
             <MessageCircle size={16} />{openComments > 0 && openComments}
           </button>
@@ -816,7 +764,8 @@ export default function BoardPage({ params }: BoardPageProps) {
       {/* Modals */}
       <ShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
       <ShareModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} boardId={boardId} isViewer={isViewer} />
-      <TemplatesModal isOpen={isTemplatesOpen} onClose={() => setIsTemplatesOpen(false)} collaboration={collaboration} />
+      {isTemplatesOpen && <TemplatesModal onClose={() => setIsTemplatesOpen(false)}
+        onInsert={(all, added) => { collaboration.emitReplace(all); fitBoardContent(added); }} />}
       <AiDiagramModal isOpen={isAiDiagramOpen} onClose={() => setIsAiDiagramOpen(false)} collaboration={collaboration} />
       <UserNameModal
         isOpen={isUserNameModalOpen}

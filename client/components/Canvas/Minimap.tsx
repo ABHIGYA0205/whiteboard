@@ -109,7 +109,7 @@ export function Minimap() {
 
     const isDark = theme === "dark";
     // Background
-    ctx.fillStyle = isDark ? "#0f111a" : "#f1f5f9";
+    ctx.fillStyle = isDark ? "#131022" : "#f1f5f9";
     ctx.fillRect(0, 0, MINIMAP_WIDTH, MINIMAP_HEIGHT);
 
     // Subtle grid dots in minimap
@@ -345,7 +345,7 @@ export function Minimap() {
             display: "flex",
             alignItems: "center",
             gap: "7px",
-            background: theme === "light" ? "rgba(255, 255, 255, 0.95)" : "rgba(18, 18, 24, 0.9)",
+            background: theme === "light" ? "rgba(255, 255, 255, 0.95)" : "rgba(26, 22, 40, 0.9)",
             backdropFilter: "blur(14px)",
             WebkitBackdropFilter: "blur(14px)",
             border: theme === "light" ? "1px solid rgba(0, 0, 0, 0.12)" : "1px solid rgba(255, 255, 255, 0.14)",
@@ -374,7 +374,7 @@ export function Minimap() {
         /* Minimap Card */
         <div
           style={{
-            background: theme === "light" ? "rgba(255, 255, 255, 0.95)" : "rgba(18, 18, 24, 0.92)",
+            background: theme === "light" ? "rgba(255, 255, 255, 0.95)" : "rgba(26, 22, 40, 0.92)",
             backdropFilter: "blur(16px)",
             WebkitBackdropFilter: "blur(16px)",
             border: theme === "light" ? "1px solid rgba(0, 0, 0, 0.12)" : "1px solid rgba(255, 255, 255, 0.14)",

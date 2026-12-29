@@ -9,7 +9,8 @@ import { canvasSize, viewportCenter } from "@/lib/viewport";
 import { useBoardStore } from "@/store/boardStore";
 import { useCommentStore } from "@/store/commentStore";
 import {
-  canHoldText, createElement, elementIntersectsBox, getCombinedBounds, getContrastStrokeColor, getNormalizedBounds,
+  canHoldText, createElement, elementIntersectsBox, getCombinedBounds, getContrastStrokeColor, getLabelColor,
+  getNormalizedBounds,
   wrapShapeText
 } from "@/components/Canvas/drawingUtils";
 import { BOARD_TEXT_FONT, NOTE_FONT } from "@/components/Canvas/textLayout";
@@ -264,7 +265,7 @@ export function Canvas({ collaboration }: CanvasProps) {
       fontSize,
       lineHeight: `${lineHeight}px`,
       textAlign: centered ? "center" : "left",
-      color: isSticky ? "#1e293b" : getContrastStrokeColor(editingElement.strokeColor, theme)
+      color: isSticky ? "#1e293b" : isText ? getContrastStrokeColor(editingElement.strokeColor, theme) : getLabelColor(editingElement, theme)
     };
   }
 

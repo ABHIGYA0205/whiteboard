@@ -1,7 +1,7 @@
 "use client";
 
 import { TOOL_OPTIONS } from "@/components/Canvas/tools";
-import { exportSketchForAi, getNormalizedBounds } from "@/components/Canvas/drawingUtils";
+import { exportSketchForAi, getContrastStrokeColor, getNormalizedBounds } from "@/components/Canvas/drawingUtils";
 import { resolveImageUrl } from "@/lib/api";
 import { createImageElement } from "@/lib/insertImage";
 import { newId } from "@/lib/id";
@@ -9,7 +9,7 @@ import { viewportCenter } from "@/lib/viewport";
 import { pickSketchElements } from "@/lib/sketchSelection";
 import { useBoardStore } from "@/store/boardStore";
 import { useState, useEffect, useRef } from "react";
-import type { WhiteboardElement } from "@shared/types";
+import type { ToolType, WhiteboardElement } from "@shared/types";
 import { AiImageModal } from "@/components/Modals/AiImageModal";
 import {
   MousePointer2,
@@ -23,7 +23,6 @@ import {
   Eraser,
   Lock,
   Image as ImageIcon,
-  Palette,
   StickyNote,
   Crosshair,
   LayoutTemplate,
@@ -52,25 +51,19 @@ const TOOL_ICONS: Record<string, React.ReactNode> = {
   comment: <MessageCircle size={18} />
 };
 
-const PRIMARY_TOOLS = [
-  { id: "select", label: "Selection", shortcut: "V" },
-  { id: "pan", label: "Hand (Panning tool)", shortcut: "H" },
-  { id: "pencil", label: "Draw", shortcut: "P" },
-  { id: "rectangle", label: "Rectangle", shortcut: "R" },
-  { id: "arrow", label: "Arrow", shortcut: "A" },
-  { id: "text", label: "Text", shortcut: "T" }
-] as const;
+type Tool = { id: ToolType; label: string; shortcut: string };
+const option = (id: ToolType): Tool => TOOL_OPTIONS.find((candidate) => candidate.id === id)!;
 
-const SECONDARY_TOOLS = [
-  { id: "circle", label: "Ellipse", shortcut: "O" },
-  { id: "diamond", label: "Diamond", shortcut: "D" },
-  { id: "line", label: "Line", shortcut: "L" },
-  { id: "sticky", label: "Sticky Note", shortcut: "N" },
-  { id: "image", label: "Insert Image", shortcut: "I" },
-  { id: "eraser", label: "Eraser", shortcut: "E" },
-  { id: "laser", label: "Laser Pointer", shortcut: "K" },
-  { id: "comment", label: "Comment", shortcut: "C" }
-] as const;
+// What you reach for together stands together.
+const TOOL_GROUPS: Tool[][] = [
+  [option("select"), option("pan")],
+  [option("pencil"), option("eraser"), option("text"), option("sticky")],
+  [option("rectangle"), option("diamond"), option("circle"), option("arrow"), option("line")],
+  [option("image"), option("comment"), option("laser")]
+];
+// A phone shows the first ones, and the rest behind a button.
+const PRIMARY_TOOLS = [option("select"), option("pan"), option("pencil"), option("rectangle"), option("text")];
+const SECONDARY_TOOLS = TOOL_GROUPS.flat().filter((candidate) => !PRIMARY_TOOLS.includes(candidate));
 
 type ToolbarProps = {
   collaboration?: {
@@ -278,263 +271,88 @@ export function Toolbar({ collaboration, onOpenTemplates, onOpenAiDiagram, isVie
     selectElement(imgEl.id);
   };
 
+  const theme = useBoardStore((state) => state.theme);
+  const ink = getContrastStrokeColor(strokeColor, theme);
+
+  const choose = (id: ToolType) => {
+    if (isToolDisabled(id)) return;
+    setIsMoreOpen(false);
+    if (id === "image") imageInputRef.current?.click();
+    else setTool(id);
+  };
+
+  const toolButton = ({ id, label, shortcut }: Tool) => (
+    <button key={id} type="button" className={`tool-button ${tool === id ? "active" : ""}`} disabled={isToolDisabled(id)}
+      onClick={() => choose(id)} title={`${label} (${shortcut})`} aria-label={`${label} tool, shortcut ${shortcut}`}>
+      {TOOL_ICONS[id]}
+    </button>
+  );
+
+  const styleButton = !isViewer && (
+    <button type="button" className="tool-button tool-ink" data-open={isPropertiesOpen} onClick={() => togglePropertiesOpen()}
+      title="Color and style (S)" aria-label="Color and style" aria-expanded={isPropertiesOpen}>
+      <span style={{ background: ink }} />
+    </button>
+  );
+
+  const lockLabel = isLocked ? "Unlock board" : "Lock board";
+  const helpers = [
+    { label: "Templates", icon: <LayoutTemplate size={18} />, run: () => onOpenTemplates?.(), name: "Open Whiteboard Templates" },
+    { label: "Create diagram", icon: <Workflow size={18} />, run: () => onOpenAiDiagram?.(), name: "Generate editable diagram from text prompt" },
+    { label: "Generate image", icon: <Wand2 size={18} />, run: handleEnhance, name: "Generate image", disabled: isViewer }
+  ];
+
   return (
     <>
-      <input
-        type="file"
-        id="board-image-input"
-        ref={imageInputRef}
-        style={{ display: "none" }}
-        accept="image/*"
-        onChange={handleImageFileChange}
-      />
+      <input type="file" id="board-image-input" ref={imageInputRef} style={{ display: "none" }} accept="image/*" onChange={handleImageFileChange} />
 
-      <nav className="top-toolbar" aria-label="Drawing tools and controls">
-        {/* Desktop View */}
-        <div className="toolbar-desktop-view">
-          <button
-            className={`tool-button ${isLocked ? "active" : ""}`}
-            title={isLocked ? "Unlock Canvas" : "Lock Canvas"}
-            aria-label={isLocked ? "Unlock Canvas" : "Lock Canvas"}
-            onClick={() => setIsLocked(!isLocked)}
-          >
-            <Lock size={16} />
-          </button>
-
-          <div className="menu-divider" style={{ width: "1px", height: "24px", margin: "0 4px", background: "rgba(255,255,255,0.1)" }} />
-
-          {TOOL_OPTIONS.map((option) => (
-            <button
-              className={`tool-button ${tool === option.id ? "active" : ""}`}
-              key={option.id}
-              disabled={isToolDisabled(option.id)}
-              style={
-                isToolDisabled(option.id)
-                  ? { opacity: 0.35, cursor: "not-allowed" }
-                  : undefined
-              }
-              onClick={() => {
-                if (isToolDisabled(option.id)) return;
-                if (option.id === "image") {
-                  imageInputRef.current?.click();
-                } else {
-                  setTool(option.id);
-                }
-              }}
-              title={`${option.label} (${option.shortcut})`}
-              aria-label={`${option.label} tool, shortcut ${option.shortcut}`}
-            >
-              {TOOL_ICONS[option.id]}
-              <span className="tool-shortcut">{option.shortcut}</span>
-            </button>
+      <nav className="top-toolbar" aria-label="Drawing tools">
+        <div className="toolbar-full">
+          {TOOL_GROUPS.map((group, index) => (
+            <div className="tool-group" key={index}>
+              {group.map(toolButton)}
+              {index === 1 && styleButton}
+            </div>
           ))}
-
-          {/* Integrated Style & Color Properties Button */}
-          <button
-            className={`tool-button ${isPropertiesOpen ? "active" : ""}`}
-            onClick={() => togglePropertiesOpen()}
-            title="Style & Properties (S)"
-            aria-label="Toggle stroke and fill properties"
-            aria-expanded={isPropertiesOpen}
-            style={{ position: "relative" }}
-          >
-            <Palette size={16} />
-            <span
-              style={{
-                position: "absolute",
-                bottom: "4px",
-                right: "4px",
-                width: "7px",
-                height: "7px",
-                borderRadius: "50%",
-                backgroundColor: strokeColor === "transparent" ? "#94a3b8" : strokeColor,
-                border: "1.5px solid #181824"
-              }}
-            />
-          </button>
-
-          <div className="menu-divider" style={{ width: "1px", height: "24px", margin: "0 4px", background: "rgba(255,255,255,0.1)" }} />
-
-          <button className="tool-button" onClick={handleEnhance} disabled={isViewer}
-            title="Generate image" aria-label="Generate image">
-            <Wand2 size={17} />
-          </button>
-
-          {/* Templates gallery button */}
-          <button
-            className="tool-button"
-            onClick={onOpenTemplates}
-            title="Whiteboard Templates (Flowchart, Kanban, Retro, Mind Map)"
-            aria-label="Open Whiteboard Templates"
-          >
-            <LayoutTemplate size={16} />
-          </button>
-
-          {/* AI Prompt to Diagram button */}
-          <button
-            className="tool-button"
-            onClick={onOpenAiDiagram}
-            title="Create diagram"
-            aria-label="Generate editable diagram from text prompt"
-          >
-            <Workflow size={16} />
-          </button>
+          <div className="tool-group">
+            {helpers.map(({ label, icon, run, name, disabled }) => (
+              <button key={label} type="button" className="tool-button" onClick={run} disabled={disabled} title={label} aria-label={name}>{icon}</button>
+            ))}
+            <button type="button" className={`tool-button ${isLocked ? "active" : ""}`} title={lockLabel} aria-label={lockLabel}
+              onClick={() => setIsLocked(!isLocked)}>
+              <Lock size={17} />
+            </button>
+          </div>
         </div>
 
-        {/* Compact View */}
-        <div className="toolbar-mobile-view">
-          {PRIMARY_TOOLS.map((option) => (
-            <button
-              className={`tool-button ${tool === option.id ? "active" : ""}`}
-              key={option.id}
-              disabled={isToolDisabled(option.id)}
-              style={
-                isToolDisabled(option.id)
-                  ? { opacity: 0.35, cursor: "not-allowed" }
-                  : undefined
-              }
-              onClick={() => {
-                if (isToolDisabled(option.id)) return;
-                setTool(option.id);
-              }}
-              title={`${option.label} (${option.shortcut})`}
-              aria-label={`${option.label} tool, shortcut ${option.shortcut}`}
-            >
-              {TOOL_ICONS[option.id]}
-            </button>
-          ))}
-
-          {/* Style & Properties Button */}
-          <button
-            className={`tool-button ${isPropertiesOpen ? "active" : ""}`}
-            onClick={() => togglePropertiesOpen()}
-            title="Style & Properties (S)"
-            aria-label="Toggle stroke and fill properties"
-            aria-expanded={isPropertiesOpen}
-            style={{ position: "relative" }}
-          >
-            <Palette size={16} />
-            <span
-              style={{
-                position: "absolute",
-                bottom: "4px",
-                right: "4px",
-                width: "7px",
-                height: "7px",
-                borderRadius: "50%",
-                backgroundColor: strokeColor === "transparent" ? "#94a3b8" : strokeColor,
-                border: "1.5px solid #181824"
-              }}
-            />
-          </button>
-
-          {/* More Tools Popover */}
-          <div className="more-menu-wrapper" ref={moreDropdownRef} style={{ position: "relative" }}>
-            <button
-              className={`tool-button tool-more-btn ${isMoreOpen || SECONDARY_TOOLS.some((t) => t.id === tool) ? "active" : ""}`}
-              onClick={() => setIsMoreOpen(!isMoreOpen)}
-              title="More Tools"
-              aria-label="More tools and actions"
-              aria-expanded={isMoreOpen}
-            >
-              <MoreHorizontal size={18} />
-              {SECONDARY_TOOLS.some((t) => t.id === tool) && (
-                <span
-                  style={{
-                    position: "absolute",
-                    top: "3px",
-                    right: "3px",
-                    width: "6px",
-                    height: "6px",
-                    borderRadius: "50%",
-                    backgroundColor: "#818cf8"
-                  }}
-                />
-              )}
+        <div className="toolbar-compact">
+          {PRIMARY_TOOLS.map(toolButton)}
+          {styleButton}
+          <div className="more-menu-wrapper" ref={moreDropdownRef}>
+            <button type="button" className={`tool-button tool-more-btn ${SECONDARY_TOOLS.some(({ id }) => id === tool) ? "active" : ""}`}
+              onClick={() => setIsMoreOpen(!isMoreOpen)} title="More tools" aria-label="More tools and actions" aria-expanded={isMoreOpen}>
+              {/* The tool in hand stays visible, also when it came from the menu. */}
+              {SECONDARY_TOOLS.some(({ id }) => id === tool) ? TOOL_ICONS[tool] : <MoreHorizontal size={20} />}
             </button>
 
             {isMoreOpen && (
-              <div className="more-tools-popover" role="menu" aria-label="More whiteboard tools">
-                <div className="more-tools-header">More Tools</div>
+              <div className="more-tools-popover" role="menu" aria-label="More tools">
                 <div className="more-tools-grid">
-                  {SECONDARY_TOOLS.map((option) => (
-                    <button
-                      key={option.id}
-                      className={`more-tool-item ${tool === option.id ? "active" : ""}`}
-                      disabled={isToolDisabled(option.id)}
-                      style={
-                        isToolDisabled(option.id)
-                          ? { opacity: 0.35, cursor: "not-allowed" }
-                          : undefined
-                      }
-                      onClick={() => {
-                        if (isToolDisabled(option.id)) return;
-                        setIsMoreOpen(false);
-                        if (option.id === "image") {
-                          imageInputRef.current?.click();
-                        } else {
-                          setTool(option.id);
-                        }
-                      }}
-                      title={`${option.label} (${option.shortcut})`}
-                      aria-label={`${option.label} tool, shortcut ${option.shortcut}`}
-                    >
-                      <span className="more-tool-icon">{TOOL_ICONS[option.id]}</span>
-                      <span className="more-tool-label">{option.label}</span>
+                  {SECONDARY_TOOLS.map(({ id, label, shortcut }) => (
+                    <button key={id} type="button" className={`more-tool-item ${tool === id ? "active" : ""}`} disabled={isToolDisabled(id)}
+                      onClick={() => choose(id)} aria-label={`${label} tool, shortcut ${shortcut}`}>
+                      {TOOL_ICONS[id]}<span>{label}</span>
                     </button>
                   ))}
                 </div>
-
-                <div className="more-tools-divider" />
-
                 <div className="more-tools-actions">
-                  <button
-                    className={`more-action-item ${isLocked ? "active" : ""}`}
-                    onClick={() => {
-                      setIsLocked(!isLocked);
-                      setIsMoreOpen(false);
-                    }}
-                    aria-label={isLocked ? "Unlock Canvas" : "Lock Canvas"}
-                  >
-                    <Lock size={15} />
-                    <span>{isLocked ? "Unlock Canvas" : "Lock Canvas"}</span>
-                  </button>
-
-                  <button
-                    className="more-action-item"
-                    onClick={() => {
-                      onOpenTemplates?.();
-                      setIsMoreOpen(false);
-                    }}
-                    aria-label="Open Whiteboard Templates"
-                  >
-                    <LayoutTemplate size={15} />
-                    <span>Templates</span>
-                  </button>
-
-                  <button
-                    className="more-action-item"
-                    onClick={() => {
-                      onOpenAiDiagram?.();
-                      setIsMoreOpen(false);
-                    }}
-                    aria-label="AI Prompt to Diagram"
-                  >
-                    <Workflow size={15} />
-                    <span>Create diagram</span>
-                  </button>
-
-                  <button
-                    className="more-action-item"
-                    onClick={() => {
-                      handleEnhance();
-                      setIsMoreOpen(false);
-                    }}
-                    disabled={isViewer}
-                    aria-label="Generate image"
-                  >
-                    <Wand2 size={15} />
-                    <span>Generate image</span>
+                  {helpers.map(({ label, icon, run, name, disabled }) => (
+                    <button key={label} type="button" onClick={() => { setIsMoreOpen(false); run(); }} disabled={disabled} aria-label={name}>
+                      {icon}<span>{label}</span>
+                    </button>
+                  ))}
+                  <button type="button" onClick={() => { setIsLocked(!isLocked); setIsMoreOpen(false); }} aria-label={lockLabel}>
+                    <Lock size={18} /><span>{lockLabel}</span>
                   </button>
                 </div>
               </div>
