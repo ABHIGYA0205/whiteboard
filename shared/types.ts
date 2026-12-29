@@ -12,14 +12,15 @@ export type ToolType =
   | "text"
   | "image"
   | "sticky"
-  | "laser";
+  | "laser"
+  | "comment";
 
 export type Point = {
   x: number;
   y: number;
 };
 
-export type ElementType = Exclude<ToolType, "select" | "pan" | "eraser" | "laser">;
+export type ElementType = Exclude<ToolType, "select" | "pan" | "eraser" | "laser" | "comment">;
 
 export type WhiteboardElement = {
   id: string;
@@ -66,6 +67,25 @@ export type PresenceUser = {
   userId: string;
   name: string;
   color: string;
+};
+
+export const MAX_COMMENT_LENGTH = 1000;
+export const MAX_COMMENTS_PER_BOARD = 500;
+export const MAX_REPLIES_PER_COMMENT = 100;
+
+export type BoardComment = {
+  id: string;
+  /** Goes up with every change. */
+  rev: number;
+  x: number;
+  y: number;
+  /** The element it was placed on, and where on it, from 0 to 1. */
+  elementId?: string;
+  rx?: number;
+  ry?: number;
+  solved: boolean;
+  /** The comment itself, then the replies. */
+  messages: { id: string; name: string; text: string; at: string }[];
 };
 
 export type BoardDocument = {

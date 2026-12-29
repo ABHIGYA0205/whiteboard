@@ -12,6 +12,7 @@ import {
   shareBoardController,
   resetLinksController
 } from "../controllers/board.controller";
+import { commentsRouter } from "./comments";
 import { rateLimiter } from "../middlewares/rateLimiter";
 
 export const boardRouter = Router();
@@ -27,6 +28,8 @@ const createLimiter = rateLimiter({ windowMs: 60 * 1000, max: 20, message: "Too 
 // network can share an IP address.
 const autosaveLimiter = rateLimiter({ windowMs: 60 * 1000, max: 900 });
 boardRouter.post("/:id/ops", autosaveLimiter, applyBoardOpsController);
+// Every open board reads its comments once, so they have their own allowance too.
+boardRouter.use("/:id/comments", commentsRouter);
 boardRouter.use(generalLimiter);
 
 boardRouter.post("/", createLimiter, createBoardController);

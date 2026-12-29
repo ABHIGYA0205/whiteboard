@@ -1,11 +1,12 @@
 "use client";
 
 import { useBoardStore, registerResyncHandler } from "@/store/boardStore";
+import { useCommentStore } from "@/store/commentStore";
 import { clearToken, getToken } from "@/lib/boardAuth";
 import { newId } from "@/lib/id";
 import { removeRecentBoard } from "@/lib/recentBoards";
 import type {
-  CursorPosition, DrawEventPayload, DrawProgressPayload, Point, PresenceUser, WhiteboardElement
+  BoardComment, CursorPosition, DrawEventPayload, DrawProgressPayload, Point, PresenceUser, WhiteboardElement
 } from "@shared/types";
 import type { Workshop, WorkshopCommand } from "@shared/workshop";
 import type { Socket } from "socket.io-client";
@@ -246,6 +247,7 @@ export function useSocket(boardId: string, options?: {
         window.clearTimeout(retryTimer);
         connection.joined = false;
         state().setIsLocked(true);
+        useCommentStore.getState().reset();
         onJoinDenied.current?.(code);
       });
       activeSocket.on("board:state", (message: StateMessage) => {
@@ -256,12 +258,20 @@ export function useSocket(boardId: string, options?: {
         const wasJoined = connection.joined;
         connection.joined = true;
         if (!wasJoined) {
+          // Also after a lost connection, because comments made in the meantime were missed.
+          useCommentStore.getState().load(boardId).catch((error) => console.warn("Could not load the comments:", error));
           const name = getStoredName();
           if (name && name !== nameAtJoin) {
             activeSocket.emit("update-user-name", { boardId, name });
           }
           collaboration.emitReplace(undefined, true);
         }
+      });
+      activeSocket.on("comment:saved", ({ boardId: target, comment }: { boardId: string; comment: BoardComment }) => {
+        if (target === boardId) useCommentStore.getState().save(comment);
+      });
+      activeSocket.on("comment:deleted", ({ boardId: target, id }: { boardId: string; id: string }) => {
+        if (target === boardId) useCommentStore.getState().remove(id);
       });
       activeSocket.on("board:renamed", ({ boardId: target, title }: { boardId: string; title: string }) => {
         if (target === boardId) onTitleChange.current?.(title);
@@ -314,6 +324,7 @@ export function useSocket(boardId: string, options?: {
       window.clearInterval(cursorCleanup);
       window.clearTimeout(retryTimer);
       registerResyncHandler(null);
+      useCommentStore.getState().reset();
       resetQueue();
       lastResyncRef.current = 0;
       socket?.removeAllListeners();

@@ -18,5 +18,6 @@ export const TOOL_OPTIONS: Array<{
   { id: "sticky", label: "Sticky Note", shortcut: "N", icon: "🗒" },
   { id: "image", label: "Insert Image", shortcut: "I", icon: "🖼" },
   { id: "eraser", label: "Eraser", shortcut: "E", icon: "⌫" },
-  { id: "laser", label: "Laser Pointer", shortcut: "K", icon: "✦" }
+  { id: "laser", label: "Laser Pointer", shortcut: "K", icon: "✦" },
+  { id: "comment", label: "Comment", shortcut: "C", icon: "💬" }
 ];

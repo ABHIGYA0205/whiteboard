@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import mongoose from "mongoose";
 import { BoardModel } from "../models/Board";
+import { CommentModel } from "../models/Comment";
 import { saveBase64Image } from "../utils/storage";
 import { signBoardToken, hashToken } from "../utils/token";
 import type { BoardDocument, BoardOp, WhiteboardElement } from "@shared/types";
@@ -375,6 +376,7 @@ export function deleteBoard(id: string): Promise<boolean> {
   return enqueueBoardWrite(id, async () => {
     if (isMongoConnected()) {
       await BoardModel.deleteOne({ id });
+      await CommentModel.deleteMany({ board: id });
     } else {
       allowMemoryFallback();
     }

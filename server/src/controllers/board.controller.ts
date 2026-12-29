@@ -63,7 +63,7 @@ type AuthResult =
   | { ok: true; board: BoardDocument; role?: BoardRole }
   | { ok: false };
 
-async function authorizeBoard(
+export async function authorizeBoard(
   request: Request,
   response: Response,
   boardId: string,

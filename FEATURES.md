@@ -38,7 +38,7 @@ Users who have used any whiteboard will notice these are missing within 30 secon
 |---|---|---|---|---|---|
 | F2.1 | **Share links + roles** | `?role=viewer` read-only links; locks canvas and shows badge | ★★★★★ | M | **Done** |
 | F2.2 | **Presence bar + follow-cam** | Avatars, names, click to "follow" a collaborator's viewport | ★★★★★ | S–M | **Done** |
-| F2.3 | **Comment threads** | Pin to canvas coords, reply, resolve, filter open/resolved | ★★★★ | L | Backlog |
+| F2.3 | **Comment threads** | Pin to canvas coords, reply, resolve, filter open/resolved | ★★★★ | L | **Done** |
 | F2.4 | **Version history / time travel** | Snapshot every N ops, scrub + restore, "who changed this" | ★★★★ | L | Partly done (saved versions in workspaces) |
 | F2.5 | **Laser pointer** | Ephemeral glowing trail for presenting (`K` key / tool) | ★★★★ | S | **Done** |
 | F2.6 | **Selection awareness** | See which element each user has selected (coloured outline) | ★★★ | S | Backlog |

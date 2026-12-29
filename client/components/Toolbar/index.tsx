@@ -30,6 +30,7 @@ import {
   Workflow,
   Wand2,
   Diamond,
+  MessageCircle,
   MoreHorizontal,
   X
 } from "lucide-react";
@@ -47,7 +48,8 @@ const TOOL_ICONS: Record<string, React.ReactNode> = {
   sticky: <StickyNote size={18} />,
   image: <ImageIcon size={18} />,
   eraser: <Eraser size={18} />,
-  laser: <Crosshair size={18} />
+  laser: <Crosshair size={18} />,
+  comment: <MessageCircle size={18} />
 };
 
 const PRIMARY_TOOLS = [
@@ -66,7 +68,8 @@ const SECONDARY_TOOLS = [
   { id: "sticky", label: "Sticky Note", shortcut: "N" },
   { id: "image", label: "Insert Image", shortcut: "I" },
   { id: "eraser", label: "Eraser", shortcut: "E" },
-  { id: "laser", label: "Laser Pointer", shortcut: "K" }
+  { id: "laser", label: "Laser Pointer", shortcut: "K" },
+  { id: "comment", label: "Comment", shortcut: "C" }
 ] as const;
 
 type ToolbarProps = {

@@ -1,4 +1,4 @@
-import type { BoardDocument, BoardOp, WhiteboardElement } from "@shared/types";
+import type { BoardComment, BoardDocument, BoardOp, WhiteboardElement } from "@shared/types";
 import { getToken, setToken, clearToken } from "./boardAuth";
 import { getAccountSession } from "./accountSession";
 
@@ -179,6 +179,22 @@ export function saveBoardChanges(
     id
   );
 }
+
+type CommentAnswer = { comment: BoardComment };
+const commentRequest = <T>(boardId: string, path: string, method: string, body?: unknown) =>
+  request<T>(`/board/${boardId}/comments${path}`, { method, body: body === undefined ? undefined : JSON.stringify(body) }, boardId);
+
+export const listComments = (boardId: string) => commentRequest<{ comments: BoardComment[] }>(boardId, "", "GET");
+export const addComment = (
+  boardId: string, place: Pick<BoardComment, "x" | "y" | "elementId" | "rx" | "ry">, name: string, text: string
+) => commentRequest<CommentAnswer>(boardId, "", "POST", { ...place, name, text });
+export const replyToComment = (boardId: string, id: string, name: string, text: string) =>
+  commentRequest<CommentAnswer>(boardId, `/${id}/replies`, "POST", { name, text });
+export const setCommentSolved = (boardId: string, id: string, solved: boolean) =>
+  commentRequest<CommentAnswer>(boardId, `/${id}`, "PATCH", { solved });
+/** Deleting the first message deletes the conversation, and then there is no comment in the answer. */
+export const deleteCommentMessage = (boardId: string, id: string, messageId: string) =>
+  commentRequest<Partial<CommentAnswer>>(boardId, `/${id}/messages/${messageId}`, "DELETE");
 
 export function deleteBoardRemote(id: string) {
   return request<{ success: boolean; message?: string }>(`/board/${id}`, {

@@ -1,11 +1,13 @@
 "use client";
 
+import { CommentPins } from "@/components/Comments/CommentPins";
 import { CursorLayer } from "@/components/Cursor";
 import { useCanvas } from "@/hooks/useCanvas";
 import { isOutsideBoard, parseElements, serializeElements } from "@/lib/boardClipboard";
 import { createImageElement } from "@/lib/insertImage";
 import { canvasSize, viewportCenter } from "@/lib/viewport";
 import { useBoardStore } from "@/store/boardStore";
+import { useCommentStore } from "@/store/commentStore";
 import {
   canHoldText, createElement, elementIntersectsBox, getCombinedBounds, getContrastStrokeColor, getNormalizedBounds,
   wrapShapeText
@@ -105,6 +107,19 @@ export function Canvas({ collaboration }: CanvasProps) {
     if (clickedElement && canHoldText(clickedElement)) {
       setEditingElementId(clickedElement.id);
     }
+  };
+
+  // A comment goes where a click ends. Moving the board with the space bar or two fingers is not a click.
+  const pressedAt = useRef<Point | null>(null);
+  const handleClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    const start = pressedAt.current;
+    const { tool, elements } = useBoardStore.getState();
+    if (tool !== "comment" || !start || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    useCommentStore.getState().startDraft({
+      x: (event.clientX - rect.left - viewport.x) / viewport.zoom,
+      y: (event.clientY - rect.top - viewport.y) / viewport.zoom
+    }, elements);
   };
 
   const [notice, setNotice] = useState<string | null>(null);
@@ -264,7 +279,11 @@ export function Canvas({ collaboration }: CanvasProps) {
         className="board-canvas"
         style={{ touchAction: "none" }}
         onContextMenu={(event) => event.preventDefault()}
-        onPointerDown={canvas.handlePointerDown}
+        onPointerDown={(event) => {
+          pressedAt.current = event.isPrimary && event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
+          canvas.handlePointerDown(event);
+        }}
+        onClick={handleClick}
         onPointerMove={canvas.handlePointerMove}
         onPointerUp={canvas.handlePointerUp}
         onPointerCancel={canvas.handlePointerUp}
@@ -277,6 +296,7 @@ export function Canvas({ collaboration }: CanvasProps) {
         aria-label="Interactive drawing canvas"
         role="region"
       />
+      <CommentPins />
       <CursorLayer />
       {notice && <div className="status-banner" role="alert">{notice}</div>}
 

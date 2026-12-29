@@ -5,7 +5,7 @@ import { verifyBoardAccess, type BoardRole } from "../utils/token";
 import { isBoardElement, isElementId, isPoint } from "../utils/boardPayload";
 import { MAX_ELEMENT_POINTS } from "../shared/validate";
 import { TokenBucket } from "../utils/tokenBucket";
-import type { BoardDocument, DrawProgressPayload, PresenceUser, WhiteboardElement } from "@shared/types";
+import type { BoardComment, BoardDocument, DrawProgressPayload, PresenceUser, WhiteboardElement } from "@shared/types";
 
 const PALETTE = ["#f43f5e", "#8b5cf6", "#06b6d4", "#10b981", "#f59e0b", "#ec4899", "#3b82f6", "#14b8a6", "#eab308"];
 
@@ -72,6 +72,14 @@ export function publishBoardDeletion(io: Server, boardId: string) {
 
 export function publishBoardRename(io: Server, boardId: string, title: string) {
   io.to(roomName(boardId)).emit("board:renamed", { boardId, title });
+}
+
+export function publishComment(io: Server | undefined, boardId: string, comment: BoardComment) {
+  io?.to(roomName(boardId)).emit("comment:saved", { boardId, comment });
+}
+
+export function publishCommentDeletion(io: Server | undefined, boardId: string, id: string) {
+  io?.to(roomName(boardId)).emit("comment:deleted", { boardId, id });
 }
 
 export function publishBoardClaim(io: Server, boardId: string) {
