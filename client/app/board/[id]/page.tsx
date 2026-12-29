@@ -471,7 +471,7 @@ export default function BoardPage({ params }: BoardPageProps) {
           onShowShortcuts={() => setIsShortcutsOpen(true)}
         />
         <div className="board-title-group" style={{ display: "flex", alignItems: "center", gap: "6px", marginLeft: "2px" }}>
-          <CanvasFlowLogo size={20} style={{ opacity: 0.9 }} />
+          <CanvasFlowLogo size={22} />
           {titleEditor}
         </div>
         <div className="mobile-header-actions">

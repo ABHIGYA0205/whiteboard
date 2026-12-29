@@ -9,12 +9,12 @@ export const metadata: Metadata = {
   referrer: "no-referrer",
   icons: {
     icon: [
-      { url: "/favicon.ico?v=cf3", sizes: "any" },
-      { url: "/icon.png?v=cf3", type: "image/png", sizes: "64x64" },
-      { url: "/icon.svg?v=cf3", type: "image/svg+xml" }
+      { url: "/favicon.ico?v=cf4", sizes: "any" },
+      { url: "/icon.png?v=cf4", type: "image/png", sizes: "192x192" },
+      { url: "/icon.svg?v=cf4", type: "image/svg+xml" }
     ],
-    shortcut: "/favicon.ico?v=cf3",
-    apple: "/icon.png?v=cf3"
+    shortcut: "/favicon.ico?v=cf4",
+    apple: "/apple-touch-icon.png?v=cf4"
   }
 };
 
@@ -35,10 +35,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
           rel="stylesheet"
         />
-        <link rel="icon" href="/favicon.ico?v=cf3" sizes="any" />
-        <link rel="icon" href="/icon.png?v=cf3" type="image/png" sizes="64x64" />
-        <link rel="icon" href="/icon.svg?v=cf3" type="image/svg+xml" />
-        <link rel="apple-touch-icon" href="/icon.png?v=cf3" />
+        <link rel="icon" href="/favicon.ico?v=cf4" sizes="any" />
+        <link rel="icon" href="/icon.png?v=cf4" type="image/png" sizes="192x192" />
+        <link rel="icon" href="/icon.svg?v=cf4" type="image/svg+xml" />
+        <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=cf4" />
       </head>
       <body>
         <WorkspaceTheme />
