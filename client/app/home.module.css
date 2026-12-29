@@ -180,8 +180,6 @@
   stroke-linejoin: round;
 }
 
-.underline path { vector-effect: non-scaling-stroke; }
-
 .heroActions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
 
 .heroLink {
