@@ -28,7 +28,8 @@ const elementSchema = new Schema(
     roughness: { type: Number, default: 0 },
     roundness: { type: Schema.Types.Mixed, default: false },
     text: { type: String, default: "" },
-    fontSize: { type: Number, default: 24 },
+    // No default: a label, a note and a text box each start at a different size, which the client knows.
+    fontSize: { type: Number },
     imageUrl: { type: String, default: "" },
     opacity: { type: Number, default: 1 },
     isLocked: { type: Boolean, default: false },
@@ -47,6 +48,7 @@ const boardSchema = new Schema(
     version: { type: Number, default: 0, required: true },
     title: { type: String, default: "Untitled Board" },
     workspace: { type: String, index: true },
+    account: { type: String, index: true },
     ownerId: { type: String },
     shareToken: { type: String },
     backgroundColor: { type: String, default: "" },

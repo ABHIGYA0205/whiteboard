@@ -4,10 +4,11 @@ export const NOTE_FONT = '"Inter", "Segoe UI", sans-serif';
 export type MeasureText = (text: string) => number;
 
 /**
- * Splits text into the lines that fit maxWidth. Keeps blank lines, and breaks a word that is wider
- * than the line. The canvas, the text editor and the SVG export all use this, so they agree.
+ * Splits text into the lines that fit maxWidth, and keeps blank lines. A word that is wider than the
+ * line is broken, unless breakWords is off: then it stays whole and sticks out on both sides.
+ * The canvas, the text editor and the SVG export all use this, so they agree.
  */
-export function wrapText(text: string, maxWidth: number, measure: MeasureText): string[] {
+export function wrapText(text: string, maxWidth: number, measure: MeasureText, breakWords = true): string[] {
   const lines: string[] = [];
   for (const paragraph of text.split("\n")) {
     let line = "";
@@ -19,7 +20,7 @@ export function wrapText(text: string, maxWidth: number, measure: MeasureText): 
       }
       if (line) lines.push(line);
       line = word;
-      while (line.length > 1 && measure(line) > maxWidth) {
+      while (breakWords && line.length > 1 && measure(line) > maxWidth) {
         let end = line.length - 1;
         while (end > 1 && measure(line.slice(0, end)) > maxWidth) end--;
         lines.push(line.slice(0, end));

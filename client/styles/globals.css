@@ -554,6 +554,13 @@ button {
   font-size: 13px;
 }
 
+.status-banner[data-calm="true"] {
+  max-width: calc(100vw - 32px);
+  border-color: var(--panel-border);
+  background: var(--panel-bg);
+  color: var(--text);
+}
+
 /* ──────── Home Page ──────── */
 .home-shell {
   height: 100vh;

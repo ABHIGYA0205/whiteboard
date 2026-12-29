@@ -79,7 +79,7 @@ function toBoardDocument(doc: any): BoardDocument {
       roughness: typeof el.roughness === "number" ? el.roughness : 0,
       roundness: el.roundness ?? false,
       text: el.text ?? "",
-      fontSize: typeof el.fontSize === "number" ? el.fontSize : 24,
+      ...(typeof el.fontSize === "number" ? { fontSize: el.fontSize } : {}),
       imageUrl: el.imageUrl ?? "",
       opacity: typeof el.opacity === "number" ? el.opacity : 1,
       isLocked: Boolean(el.isLocked),
@@ -97,7 +97,9 @@ function toBoardDocument(doc: any): BoardDocument {
 export async function createBoard(
   id: string = randomUUID(),
   ownerId?: string,
-  { title, elements = [], workspace }: Pick<BoardDocument, "title"> & { workspace?: string; elements?: WhiteboardElement[] } = {}
+  { title, elements = [], workspace, account }: Pick<BoardDocument, "title"> & {
+    workspace?: string; account?: string; elements?: WhiteboardElement[];
+  } = {}
 ): Promise<BoardDocument & { ownerToken?: string }> {
   if (!isMongoConnected()) allowMemoryFallback();
   let ownerToken: string | undefined;
@@ -120,6 +122,7 @@ export async function createBoard(
         id,
         version: 0,
         workspace,
+        account,
         title,
         ownerId: effectiveOwnerId,
         elements: sanitized
