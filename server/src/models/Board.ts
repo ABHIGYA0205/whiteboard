@@ -51,6 +51,8 @@ const boardSchema = new Schema(
     account: { type: String, index: true },
     ownerId: { type: String },
     shareToken: { type: String },
+    // No default: most boards never have their links reset.
+    linkResets: { type: Number },
     backgroundColor: { type: String, default: "" },
     // Tombstones so two concurrent saves cannot resurrect/anihilate each other's work
     deletedElementIds: { type: [String], default: [] },

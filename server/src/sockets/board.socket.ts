@@ -1,7 +1,7 @@
 import { Session } from "./workshop";
 import type { Server, Socket } from "socket.io";
 import { getBoard, updateBoard, deleteBoard, hasValidTokenOwner } from "../services/board.service";
-import { verifyBoardToken, type BoardRole } from "../utils/token";
+import { verifyBoardAccess, type BoardRole } from "../utils/token";
 import { isBoardElement, isElementId, isPoint } from "../utils/boardPayload";
 import { MAX_ELEMENT_POINTS } from "../shared/validate";
 import { TokenBucket } from "../utils/tokenBucket";
@@ -18,6 +18,9 @@ function colorFor(userId: string) {
 type LiveBoard = {
   workshop: Session;
   users: Map<string, PresenceUser>;
+  /** Everyone who is here through a link, with the way to end that connection. */
+  guests: Map<string, () => void>;
+  linkResets: number;
   previews: Map<string, WhiteboardElement>;
   deletedIds: Set<string>;
   version: number;
@@ -80,6 +83,14 @@ export function publishBoardClaim(io: Server, boardId: string) {
   io.in(roomName(boardId)).socketsLeave(roomName(boardId));
 }
 
+/** Everyone who came in through a link has to leave. The owner stays. */
+export function publishLinkReset(io: Server, boardId: string, linkResets: number) {
+  const room = liveBoards.get(boardId);
+  if (!room) return;
+  room.linkResets = Math.max(room.linkResets, linkResets);
+  for (const remove of [...room.guests.values()]) remove();
+}
+
 export function registerBoardSocket(io: Server, socket: Socket) {
   const requestedId = socket.handshake.auth.userId || socket.handshake.query.userId;
   const userId = isElementId(requestedId) ? requestedId : socket.id;
@@ -100,6 +111,7 @@ export function registerBoardSocket(io: Server, socket: Socket) {
     membership = undefined;
     void socket.leave(roomName(boardId));
     const room = liveBoards.get(boardId);
+    room?.guests.delete(socket.id);
     if (!room?.users.delete(socket.id)) return;
     if (room.users.size > 0) {
       publishPresence(io, boardId, room);
@@ -157,12 +169,14 @@ export function registerBoardSocket(io: Server, socket: Socket) {
       const board = await getBoard(boardId);
       if (!socket.connected || attempt !== joinAttempt) return;
       const candidate = token ?? socket.handshake.auth.token;
-      const verified = verifyBoardToken(candidate, boardId);
+      // The links can be reset while the board is being read. The room hears about that first.
+      const linkResets = Math.max(board?.linkResets ?? 0, liveBoards.get(boardId)?.linkResets ?? 0);
+      const verified = verifyBoardAccess(candidate, { id: boardId, linkResets });
 
       let denial: string | undefined;
       if (!board) denial = "BOARD_NOT_FOUND";
       else if (hasValidTokenOwner(board.ownerId) && !verified.valid) {
-        denial = candidate ? "TOKEN_INVALID" : "TOKEN_REQUIRED";
+        denial = verified.reason === "RESET" ? "LINK_RESET" : candidate ? "TOKEN_INVALID" : "TOKEN_REQUIRED";
       }
       if (!board || denial) {
         if (membership?.boardId === boardId) leaveBoard();
@@ -187,7 +201,7 @@ export function registerBoardSocket(io: Server, socket: Socket) {
 
       let room = liveBoards.get(boardId);
       if (!room) {
-        room = { workshop: new Session(), users: new Map(), previews: new Map(), deletedIds: new Set(), version: board.version };
+        room = { workshop: new Session(), users: new Map(), guests: new Map(), linkResets, previews: new Map(), deletedIds: new Set(), version: board.version };
         liveBoards.set(boardId, room);
       }
       if (room.idleTimer) {
@@ -196,6 +210,11 @@ export function registerBoardSocket(io: Server, socket: Socket) {
       }
       for (const id of board.deletedElementIds ?? []) room.deletedIds.add(id);
       room.users.set(socket.id, { ...identity });
+      if (membership.role === "owner") room.guests.delete(socket.id);
+      else room.guests.set(socket.id, () => {
+        leaveBoard();
+        socket.emit("join-denied", { boardId, code: "LINK_RESET" });
+      });
       sendState(board, room);
       socket.emit("workshop:state", { boardId, state: room.workshop.state, now: Date.now() });
       publishPresence(io, boardId, room);

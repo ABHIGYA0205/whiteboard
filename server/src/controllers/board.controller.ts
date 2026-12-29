@@ -4,6 +4,7 @@ import { autoCleanElements } from "../services/ai.service";
 import {
   createBoard,
   renameBoard,
+  resetBoardLinks,
   getBoard,
   updateBoard,
   deleteBoard,
@@ -22,12 +23,14 @@ import {
   StorageBackendError
 } from "../utils/storage";
 import { findSignedIn } from "../services/account.service";
-import { signBoardToken, verifyBoardToken, BoardRole } from "../utils/token";
+import { signBoardToken, verifyBoardAccess, BoardRole } from "../utils/token";
 import { env } from "../utils/env";
 import type { BoardDocument, BoardOp } from "@shared/types";
 import { MAX_BOARD_TITLE_LENGTH } from "../shared/types";
 import { isBoardElement, isElementId } from "../utils/boardPayload";
-import { publishBoardClaim, publishBoardDeletion, publishBoardRename, publishBoardUpdate } from "../sockets/board.socket";
+import {
+  publishBoardClaim, publishBoardDeletion, publishBoardRename, publishBoardUpdate, publishLinkReset
+} from "../sockets/board.socket";
 
 function getParamId(value: string | string[] | undefined) {
   if (Array.isArray(value)) {
@@ -77,7 +80,7 @@ async function authorizeBoard(
 
   if (!isClaimed) {
     if (token) {
-      const verified = verifyBoardToken(token, boardId);
+      const verified = verifyBoardAccess(token, board);
       if (verified.valid) {
         if (!allowedRoles.includes(verified.payload.role)) {
           response.status(403).json({ error: "Forbidden", code: "FORBIDDEN" });
@@ -98,7 +101,11 @@ async function authorizeBoard(
     return { ok: false };
   }
 
-  const verified = verifyBoardToken(token, boardId);
+  const verified = verifyBoardAccess(token, board);
+  if (!verified.valid && verified.reason === "RESET") {
+    response.status(401).json({ error: "The board owner has reset the links.", code: "LINK_RESET" });
+    return { ok: false };
+  }
   if (!verified.valid) {
     response.status(401).json({ error: "Invalid or expired token", code: "TOKEN_INVALID" });
     return { ok: false };
@@ -336,13 +343,29 @@ export async function shareBoardController(request: Request, response: Response)
     if (ttlHours > 720) ttlHours = 720;
     if (ttlHours < 0) ttlHours = 0;
 
-    const token = signBoardToken(boardId, requestedRole, ttlHours);
+    const token = signBoardToken(boardId, requestedRole, ttlHours, auth.board.linkResets);
     const clientOrigin = env.clientOrigin;
     const url = `${clientOrigin}/board/${boardId}?share=${token}`;
 
     response.json({ token, url });
   } catch (error) {
     sendUnexpectedError(response, error, "Failed to create share link.");
+  }
+}
+
+export async function resetLinksController(request: Request, response: Response) {
+  try {
+    const boardId = getParamId(request.params.id);
+    const auth = await authorizeBoard(request, response, boardId, ["owner"]);
+    if (!auth.ok) return;
+
+    const linkResets = await resetBoardLinks(boardId);
+    const io = request.app.get("socket.io");
+    if (io) publishLinkReset(io, boardId, linkResets);
+    response.json({ ok: true });
+  } catch (error) {
+    if (handleBoardError(response, error)) return;
+    sendUnexpectedError(response, error, "Failed to reset the links.");
   }
 }
 

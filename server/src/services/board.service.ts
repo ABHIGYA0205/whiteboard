@@ -62,6 +62,7 @@ function toBoardDocument(doc: any): BoardDocument {
     title: doc.title || "Untitled Board",
     ownerId: hasTokenOwner ? doc.ownerId.trim() : undefined,
     claimable: !hasTokenOwner,
+    ...(doc.linkResets > 0 ? { linkResets: doc.linkResets } : {}),
     backgroundColor: doc.backgroundColor || "",
     deletedElementIds: doc.deletedElementIds || [],
     elements: (doc.elements || []).map((el: any) => ({
@@ -169,6 +170,26 @@ export async function renameBoard(id: string, title: string): Promise<void> {
   const board = inMemoryBoards.get(id);
   if (!board) throw new BoardNotFoundError();
   inMemoryBoards.set(id, { ...board, title, updatedAt: new Date().toISOString() });
+}
+
+/** Ends every invite link made so far and returns the new count. */
+export async function resetBoardLinks(id: string): Promise<number> {
+  if (isMongoConnected()) {
+    const board = await BoardModel.findOneAndUpdate(
+      { id }, { $inc: { linkResets: 1 } }, { returnDocument: "after", timestamps: false }
+    ).select({ linkResets: 1 }).lean<{ linkResets: number }>().catch((error) => {
+      throw new BoardStorageUnavailableError(error);
+    });
+    if (!board) throw new BoardNotFoundError();
+    return board.linkResets;
+  }
+
+  allowMemoryFallback();
+  const board = inMemoryBoards.get(id);
+  if (!board) throw new BoardNotFoundError();
+  const linkResets = (board.linkResets ?? 0) + 1;
+  inMemoryBoards.set(id, { ...board, linkResets });
+  return linkResets;
 }
 
 export async function claimBoard(id: string): Promise<{ ownerToken: string; board: BoardDocument } | null> {

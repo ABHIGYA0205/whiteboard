@@ -1,0 +1,30 @@
+.reset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--modal-border);
+}
+.reset p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.reset strong { display: block; color: var(--text); font-size: 14px; }
+.reset div { display: flex; flex-wrap: wrap; gap: 8px; }
+.reset button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--modal-border);
+  border-radius: 8px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.reset button:hover { background: var(--hover-bg); }
+.reset button:disabled { opacity: 0.55; }
+.reset .confirm { border-color: transparent; background: #c8283f; color: #fff; }
+.reset .confirm:hover { background: #ac1f34; }
+.reset .done { display: flex; align-items: center; gap: 8px; color: var(--text); }
+.done svg { flex: none; color: #22a565; }

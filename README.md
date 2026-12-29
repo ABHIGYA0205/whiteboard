@@ -229,6 +229,10 @@ For a production server, set `NODE_ENV=production`, a stable random `BOARD_SECRE
 
 Open Actions → AI summary. Add a transcript if you have one, then generate and review the editable draft. The [browser Summarizer API](https://developer.chrome.com/docs/ai/summarizer-api) runs locally when supported. A model download may be necessary. Generation uses the first 12,000 characters of combined notes and board text. If unavailable, the labeled outline shows the first eight unique lines. Both paths append the complete checklist directly from the board.
 
+### Invite links
+
+Invite links work for 7 days. In the Share window the owner can choose **Reset links**: every link made before stops working, and everyone who joined through one is disconnected. The owner keeps access, and team members can open the board again from Teams. Each invite token carries the board's `linkResets` count, and the API refuses tokens with an older one.
+
 ### Link previews
 
 Chat apps show a picture for a shared link: `client/app/opengraph-image.png` for the site, and `client/app/board/opengraph-image.png` for every board. An invite link is a key, so its preview never names the board. After changing the design, run `node scripts/link-previews.mjs`.
@@ -251,7 +255,7 @@ In the board menu, choose Workshop. Owners can run a 1–120 minute countdown an
 
 ### Teams and history
 
-Open Teams from home and create a workspace. **Back up the private owner link.** Anyone with it can administer that workspace. Browser storage remembers links locally. Send the separate 7-day editor link to teammates. Revoking workspace invites blocks further workspace access with those links. Already issued editor board tokens last up to eight hours, and independent board invitations are unaffected.
+Open Teams from home and create a workspace. **Back up the private owner link.** Anyone with it can administer that workspace. Browser storage remembers links locally. Send the separate 7-day editor link to teammates. Revoking workspace invites blocks further workspace access with those links. Already issued editor board tokens last up to eight hours, and independent board invitations are unaffected. To end those too, reset the links of the board itself.
 
 Owners can create boards or add boards they own. Save version captures the latest server-saved content. Restore copy creates a separate board, keeping the original intact. Versions include image references and depend on the original image storage. Board deletion does not erase saved workspace versions.
 
