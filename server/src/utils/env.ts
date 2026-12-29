@@ -42,6 +42,16 @@ function validateEnv() {
     errors.push("Set BOARD_SECRET to a stable secret in production.");
   }
 
+  // Anyone who knows the secret can sign an owner token for every board.
+  if (process.env.NODE_ENV === "production" && process.env.BOARD_SECRET?.includes("your_32_byte_secret_here")) {
+    errors.push("BOARD_SECRET still has the example value. Generate one with: openssl rand -hex 32");
+  }
+
+  const trustProxy = Number(process.env.TRUST_PROXY?.trim() || 0);
+  if (!Number.isInteger(trustProxy) || trustProxy < 0) {
+    errors.push(`Invalid TRUST_PROXY "${process.env.TRUST_PROXY}". Must be the number of proxies in front of the server.`);
+  }
+
   const rawPort = process.env.PORT ?? "4001";
   const port = Number(rawPort);
   if (isNaN(port) || port <= 0 || port > 65535) {
@@ -66,6 +76,7 @@ function validateEnv() {
 
   return {
     port,
+    trustProxy,
     mongoUri,
     get hfToken() { return process.env.HF_TOKEN?.trim() || ""; },
     get pollinationsApiKey(): string {

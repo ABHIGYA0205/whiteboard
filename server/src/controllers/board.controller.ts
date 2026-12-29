@@ -12,7 +12,8 @@ import {
   hasValidTokenOwner,
   VersionConflictError,
   BoardNotFoundError,
-  BoardStorageUnavailableError
+  BoardStorageUnavailableError,
+  BoardTooLargeError
 } from "../services/board.service";
 import {
   saveBase64Image,
@@ -110,9 +111,17 @@ async function authorizeBoard(
   return { ok: true, board, role: verified.payload.role };
 }
 
+/** Logs what went wrong. The client gets a general message: details can name hosts and paths. */
+function sendUnexpectedError(response: Response, error: unknown, message: string) {
+  console.error(message, error);
+  response.status(500).json({ error: message, code: "INTERNAL_ERROR" });
+}
+
 function handleBoardError(response: Response, error: unknown): boolean {
   if (error instanceof VersionConflictError) {
     response.status(409).json({ error: error.message, currentVersion: error.currentVersion });
+  } else if (error instanceof BoardTooLargeError) {
+    response.status(413).json({ error: error.message, code: "BOARD_TOO_LARGE" });
   } else if (error instanceof BoardStorageUnavailableError) {
     response.status(503).json({ error: error.message });
   } else if (error instanceof BoardNotFoundError) {
@@ -168,9 +177,7 @@ export async function createBoardController(request: Request, response: Response
       response.status(503).json({ error: "Image storage is unavailable. Try again shortly." });
       return;
     }
-    response.status(500).json({
-      error: error instanceof Error ? error.message : "Failed to create board."
-    });
+    sendUnexpectedError(response, error, "Failed to create board.");
   }
 }
 
@@ -212,9 +219,7 @@ export async function getBoardController(request: Request, response: Response) {
     response.json(auth.board);
   } catch (error) {
     if (handleBoardError(response, error)) return;
-    response.status(500).json({
-      error: error instanceof Error ? error.message : "Failed to load board."
-    });
+    sendUnexpectedError(response, error, "Failed to load board.");
   }
 }
 
@@ -245,9 +250,7 @@ export async function updateBoardController(request: Request, response: Response
     response.json(board);
   } catch (error) {
     if (handleBoardError(response, error)) return;
-    response.status(500).json({
-      error: error instanceof Error ? error.message : "Failed to update board."
-    });
+    sendUnexpectedError(response, error, "Failed to update board.");
   }
 }
 
@@ -286,9 +289,7 @@ export async function applyBoardOpsController(request: Request, response: Respon
     } : board);
   } catch (error) {
     if (handleBoardError(response, error)) return;
-    response.status(500).json({
-      error: error instanceof Error ? error.message : "Failed to apply operations."
-    });
+    sendUnexpectedError(response, error, "Failed to apply operations.");
   }
 }
 
@@ -309,9 +310,7 @@ export async function claimBoardController(request: Request, response: Response)
       response.status(409).json({ error: "Board is already claimed.", code: "ALREADY_CLAIMED" });
       return;
     }
-    response.status(500).json({
-      error: error instanceof Error ? error.message : "Failed to claim board."
-    });
+    sendUnexpectedError(response, error, "Failed to claim board.");
   }
 }
 
@@ -339,9 +338,7 @@ export async function shareBoardController(request: Request, response: Response)
 
     response.json({ token, url });
   } catch (error) {
-    response.status(500).json({
-      error: error instanceof Error ? error.message : "Failed to create share link."
-    });
+    sendUnexpectedError(response, error, "Failed to create share link.");
   }
 }
 
@@ -398,21 +395,21 @@ export async function uploadImageController(request: Request, response: Response
       return;
     }
 
-    response.status(500).json({
-      error: error instanceof Error ? error.message : "Failed to upload image.",
-      code: "INTERNAL_ERROR"
-    });
+    sendUnexpectedError(response, error, "Failed to upload image.");
   }
 }
 
 export async function cleanBoardController(request: Request, response: Response) {
   try {
-    const elements = autoCleanElements(request.body.elements ?? []);
+    const input = request.body?.elements ?? [];
+    if (!Array.isArray(input) || !input.every(isBoardElement)) {
+      response.status(400).json({ error: "Valid board elements are required." });
+      return;
+    }
+    const elements = autoCleanElements(input.map((element) => ({ ...element, points: element.points ?? [] })));
     response.json({ elements });
   } catch (error) {
-    response.status(500).json({
-      error: error instanceof Error ? error.message : "Failed to clean elements."
-    });
+    sendUnexpectedError(response, error, "Failed to clean elements.");
   }
 }
 
@@ -430,9 +427,7 @@ export async function deleteBoardController(request: Request, response: Response
     response.json({ success: true, message: `Board ${boardId} deleted.` });
   } catch (error) {
     if (handleBoardError(response, error)) return;
-    response.status(500).json({
-      error: error instanceof Error ? error.message : "Failed to delete board."
-    });
+    sendUnexpectedError(response, error, "Failed to delete board.");
   }
 }
 

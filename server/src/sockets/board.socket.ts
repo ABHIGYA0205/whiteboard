@@ -3,6 +3,8 @@ import type { Server, Socket } from "socket.io";
 import { getBoard, updateBoard, deleteBoard, hasValidTokenOwner } from "../services/board.service";
 import { verifyBoardToken, type BoardRole } from "../utils/token";
 import { isBoardElement, isElementId, isPoint } from "../utils/boardPayload";
+import { MAX_ELEMENT_POINTS } from "../shared/validate";
+import { TokenBucket } from "../utils/tokenBucket";
 import type { BoardDocument, DrawProgressPayload, PresenceUser, WhiteboardElement } from "@shared/types";
 
 const PALETTE = ["#f43f5e", "#8b5cf6", "#06b6d4", "#10b981", "#f59e0b", "#ec4899", "#3b82f6", "#14b8a6", "#eab308"];
@@ -21,6 +23,16 @@ type LiveBoard = {
   version: number;
   idleTimer?: ReturnType<typeof setTimeout>;
 };
+
+const MAX_ROOM_CONNECTIONS = 200;
+// Previews live in memory until they are saved, so one client must not be able to add them forever.
+const MAX_PREVIEWS = 10_000;
+
+function setPreview(room: LiveBoard, element: WhiteboardElement) {
+  if (room.previews.size >= MAX_PREVIEWS && !room.previews.has(element.id)) return false;
+  room.previews.set(element.id, element);
+  return true;
+}
 
 const liveBoards = new Map<string, LiveBoard>();
 const roomName = (boardId: string) => `board:${boardId}`;
@@ -123,9 +135,19 @@ export function registerBoardSocket(io: Server, socket: Socket) {
     });
   }
 
+  // Pointer events arrive once per animation frame, a few kinds at a time. Events that read or write
+  // storage are much rarer. A dropped preview is harmless: the saved change still reaches everyone.
+  const liveEvents = new TokenBucket(1200, 600);
+  const storageEvents = new TokenBucket(30, 5);
+
   // Ignore payloads without the object shape shared by all board events.
-  socket.use(([, payload], next) => {
-    if (payload && typeof payload === "object" && !Array.isArray(payload)) next();
+  socket.use(([event, payload], next) => {
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) return;
+    const usesStorage = event === "join-board" || event === "request-state" || event === "clear-board" ||
+      (event === "replace-elements" && payload.preview !== true);
+    if ((usesStorage ? storageEvents : liveEvents).take()) return next();
+    // The client retries a join after this answer.
+    if (event === "join-board" && isElementId(payload.boardId)) socket.emit("join-unavailable", { boardId: payload.boardId });
   });
 
   socket.on("join-board", async ({ boardId, userName, token }) => {
@@ -145,6 +167,12 @@ export function registerBoardSocket(io: Server, socket: Socket) {
       if (!board || denial) {
         if (membership?.boardId === boardId) leaveBoard();
         socket.emit("join-denied", { boardId, code: denial });
+        return;
+      }
+
+      const occupied = liveBoards.get(boardId)?.users;
+      if (occupied && occupied.size >= MAX_ROOM_CONNECTIONS && !occupied.has(socket.id)) {
+        socket.emit("join-unavailable", { boardId });
         return;
       }
 
@@ -212,7 +240,7 @@ export function registerBoardSocket(io: Server, socket: Socket) {
     socket.on(event, ({ boardId, element }) => {
       const room = joinedRoom(boardId, true);
       if (!room || !isBoardElement(element) || room.deletedIds.has(element.id)) return;
-      room.previews.set(element.id, element);
+      if (!setPreview(room, element)) return;
       socket.to(roomName(boardId)).emit(event, { boardId, element });
     });
   }
@@ -223,6 +251,7 @@ export function registerBoardSocket(io: Server, socket: Socket) {
     if (!element || element.type !== "pencil" || !Array.isArray(points) || points.length === 0 ||
         !points.every(isPoint) || ![x, y, width, height].every(Number.isFinite)) return;
     element.points ??= [];
+    if (element.points.length + points.length > MAX_ELEMENT_POINTS) return;
     for (const point of points) element.points.push(point);
     Object.assign(element, { x, y, width, height });
     socket.to(roomName(boardId)).emit("draw-progress", { boardId, elementId, points, x, y, width, height });
@@ -264,7 +293,7 @@ export function registerBoardSocket(io: Server, socket: Socket) {
       room.deletedIds.add(id);
     }
     const upserts = elements.filter((element) => !room.deletedIds.has(element.id));
-    for (const element of upserts) room.previews.set(element.id, element);
+    for (const element of upserts) setPreview(room, element);
     socket.to(roomName(boardId)).emit("replace-elements", { boardId, elements: upserts, deletedIds });
 
     if (preview !== true) {

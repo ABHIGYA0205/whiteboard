@@ -12,6 +12,20 @@ export class VersionConflictError extends Error {
   }
 }
 
+/** MongoDB stores a board as one document of at most 16 MB. */
+export class BoardTooLargeError extends Error {
+  constructor() {
+    super("This board is full. Delete some content or continue on a new board.");
+    this.name = "BoardTooLargeError";
+  }
+}
+
+function isTooLarge(error: unknown): boolean {
+  const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
+  return code === 10334 || code === 17419 || code === 17420 ||
+    (typeof message === "string" && /BSONObj size|document is larger than the maximum size|offset is out of bounds|out of range/i.test(message));
+}
+
 // Only the isolated Node test runner can use volatile storage. A running API
 // must never acknowledge a write that disappears when MongoDB connects.
 const inMemoryBoards = new Map<string, BoardDocument>();
@@ -114,6 +128,7 @@ export async function createBoard(
       const doc = toBoardDocument(board.toObject());
       return { ...doc, ownerToken };
     } catch (error) {
+      if (isTooLarge(error)) throw new BoardTooLargeError();
       throw new BoardStorageUnavailableError(error);
     }
   }
@@ -253,6 +268,11 @@ function enqueueBoardWrite<T>(id: string, write: () => Promise<T>): Promise<T> {
   return result;
 }
 
+/** Resolves when every write that was already accepted has reached storage. */
+export async function finishBoardWrites() {
+  await Promise.all(boardWrites.values());
+}
+
 export class BoardNotFoundError extends Error {
   constructor() {
     super("Board not found.");
@@ -278,7 +298,9 @@ async function writeBoard(
           { id, version: existing.version },
           { $set: getChanges(existing), $inc: { version: 1 } },
           { returnDocument: "after", runValidators: true }
-        ).lean();
+        ).lean().catch((error) => {
+          throw isTooLarge(error) ? new BoardTooLargeError() : error;
+        });
         if (updated) return toBoardDocument(updated);
       }
 

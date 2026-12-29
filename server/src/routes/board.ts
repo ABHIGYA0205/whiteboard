@@ -30,7 +30,9 @@ boardRouter.use(generalLimiter);
 
 boardRouter.post("/", createLimiter, createBoardController);
 boardRouter.post("/clean", cleanBoardController);
-boardRouter.post("/upload", uploadImageController);
+// An upload can be 8 MB and needs no board, so it has a lower limit of its own.
+const uploadLimiter = rateLimiter({ windowMs: 60 * 1000, max: 40, message: "Too many image uploads. Please wait a minute." });
+boardRouter.post("/upload", uploadLimiter, uploadImageController);
 boardRouter.post("/:id/claim", claimBoardController);
 boardRouter.post("/:id/share", shareBoardController);
 boardRouter.get("/:id", getBoardController);
