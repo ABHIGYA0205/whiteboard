@@ -26,7 +26,8 @@ const SHORTCUT_TO_TOOL: Record<string, ToolType> = {
   t: "text",
   e: "eraser",
   n: "sticky",
-  k: "laser"
+  k: "laser",
+  c: "comment"
 };
 
 const NUDGES: Record<string, [number, number]> = {

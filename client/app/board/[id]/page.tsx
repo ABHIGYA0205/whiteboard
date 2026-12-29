@@ -3,6 +3,8 @@
 import { WorkshopPanel, type LiveWorkshop } from "@/components/Modals/Workshop";
 import { BoardOrganizer } from "@/components/Modals/BoardOrganizer";
 import { Canvas } from "@/components/Canvas/Canvas";
+import { CommentList } from "@/components/Comments/CommentList";
+import { CommentWindow } from "@/components/Comments/CommentWindow";
 import { getCombinedBounds, isElementVisible } from "@/components/Canvas/drawingUtils";
 import { Toolbar } from "@/components/Toolbar";
 import { Sidebar } from "@/components/Sidebar";
@@ -14,6 +16,7 @@ import { clearToken, getToken, setToken, decodeRole, type BoardRole } from "@/li
 import { clearLegacyTitle, readLegacyTitle, rememberRecentBoard, removeRecentBoard } from "@/lib/recentBoards";
 import { useSocket } from "@/hooks/useSocket";
 import { useBoardStore } from "@/store/boardStore";
+import { useCommentStore } from "@/store/commentStore";
 import { use, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { PresenceUser, WhiteboardElement } from "@shared/types";
 import { DEFAULT_BOARD_TITLE, MAX_BOARD_TITLE_LENGTH } from "@shared/types";
@@ -28,6 +31,7 @@ import { BoardLoadingScreen } from "@/components/Common/BoardLoadingScreen";
 import { CanvasFlowLogo } from "@/components/Common/CanvasFlowLogo";
 import {
   ListChecks,
+  MessageCircle,
   Search,
   Undo2,
   Redo2,
@@ -97,6 +101,8 @@ export default function BoardPage({ params }: BoardPageProps) {
 
   const [workshop, setWorkshop] = useState<LiveWorkshop | null>(null);
   const [workshopOpen, setWorkshopOpen] = useState(false);
+  const [isCommentListOpen, setIsCommentListOpen] = useState(false);
+  const openComments = useCommentStore((state) => state.comments.filter(({ solved }) => !solved).length);
   const [organizer, setOrganizer] = useState<"actions" | "find" | null>(null);
 
   // Modal visibility states
@@ -495,6 +501,7 @@ export default function BoardPage({ params }: BoardPageProps) {
           isViewer={isViewer}
           onWorkshop={() => setWorkshopOpen(true)}
           onOrganize={setOrganizer}
+          onComments={() => setIsCommentListOpen(true)}
           onClear={handleClear}
           onDeleteBoard={canManage ? handleDeleteBoard : undefined}
           onFit={() => fitBoardContent(useBoardStore.getState().elements)}
@@ -789,10 +796,16 @@ export default function BoardPage({ params }: BoardPageProps) {
             onClick={() => setOrganizer("actions")} title="View action items" aria-label="Action items">
             <ListChecks size={17} /> Actions
           </button>
+          <button className="control-button" style={{ width: "auto", gap: 6, paddingInline: 9, fontSize: 12 }}
+            onClick={() => setIsCommentListOpen(true)} title="All comments" aria-label={`Comments, ${openComments} open`}>
+            <MessageCircle size={16} />{openComments > 0 && openComments}
+          </button>
         </div>
       </div>
       <WorkshopPanel data={workshop?.boardId === boardId ? workshop : null} owner={canManage} viewer={isViewer}
         open={workshopOpen} setOpen={setWorkshopOpen} send={collaboration.workshop} />
+      <CommentWindow boardId={boardId} userName={currentUserName} readOnly={isViewer} />
+      {isCommentListOpen && <CommentList readOnly={isViewer} onClose={() => setIsCommentListOpen(false)} />}
       {organizer && <BoardOrganizer key={boardId} initial={organizer} title={boardTitle}
         readOnly={isViewer} onChange={() => flushSave.current?.()} onClose={() => setOrganizer(null)}
         onJump={(element) => fitBoardContent([element])} />}

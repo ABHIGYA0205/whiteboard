@@ -42,6 +42,7 @@ export function ShortcutsModal({ isOpen, onClose }: ShortcutsModalProps) {
         { label: "Insert Image", keys: ["I"] },
         { label: "Eraser", keys: ["E"] },
         { label: "Laser Pointer", keys: ["K"] },
+        { label: "Comment", keys: ["C"] },
         { label: "Style Panel", keys: ["S"] }
       ]
     },

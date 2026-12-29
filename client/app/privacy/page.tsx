@@ -12,7 +12,7 @@ export default function PrivacyPage() {
       <p>You can use Canvas Flow without an account. This page says what is stored, and where.</p>
 
       <h2>On every board</h2>
-      <p>The server stores what is on the board: drawings, text, images and the title. Anyone with a link to a board can
+      <p>The server stores what is on the board: drawings, text, images, comments and the title. Anyone with a link to a board can
         see it, or edit it if the link allows that. The name you choose is shown to the people on the board with you. The
         owner can end all links to a board, or delete it, at any time.</p>
 

@@ -91,6 +91,8 @@ jobs:
           node tests/link-previews.e2e.mjs
           node tests/reset-links.e2e.mjs
           restart_api
+          node tests/comments.e2e.mjs
+          restart_api
           BASE_URL=http://127.0.0.1:3001 node tests/multi-editor.e2e.mjs
           node tests/responsive.check.mjs
       - name: Show application logs

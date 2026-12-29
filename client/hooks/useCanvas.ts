@@ -437,7 +437,7 @@ export function useCanvas({
       return;
     }
 
-    if (isLocked || tool === "image") {
+    if (isLocked || tool === "image" || tool === "comment") {
       return;
     }
 

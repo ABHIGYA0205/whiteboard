@@ -229,6 +229,10 @@ For a production server, set `NODE_ENV=production`, a stable random `BOARD_SECRE
 
 Open Actions → AI summary. Add a transcript if you have one, then generate and review the editable draft. The [browser Summarizer API](https://developer.chrome.com/docs/ai/summarizer-api) runs locally when supported. A model download may be necessary. Generation uses the first 12,000 characters of combined notes and board text. If unavailable, the labeled outline shows the first eight unique lines. Both paths append the complete checklist directly from the board.
 
+### Comments
+
+Press **C** and click the board to pin a comment there. A comment on a note or shape moves with it. Owners and editors can reply, mark a comment as solved, reopen it and delete messages. Viewers can read. Comments are stored in their own MongoDB collection, so they do not count towards the size of a board, and they are deleted with it. They are not part of exports, copies or team snapshots.
+
 ### Invite links
 
 Invite links work for 7 days. In the Share window the owner can choose **Reset links**: every link made before stops working, and everyone who joined through one is disconnected. The owner keeps access, and team members can open the board again from Teams. Each invite token carries the board's `linkResets` count, and the API refuses tokens with an older one.
