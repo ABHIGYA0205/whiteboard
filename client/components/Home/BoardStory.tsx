@@ -111,12 +111,22 @@ export function BoardStory({ action }: { action: ReactNode }) {
     <section id="how-it-works" ref={section} className={styles.story} aria-labelledby="story-title">
       <div className={styles.stage}>
         <div className={styles.copy}>
-          <h2 id="story-title">From first scribble to finished plan</h2>
+          <h2 id="story-title">
+            From first <span className={styles.marked}>scribble
+              <svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true">
+                <Ink d="M3 11C22 2 32 18 50 9S80 17 98 9S128 17 146 9S176 16 197 7" from={0} to={0.1} />
+              </svg></span> to <span className={styles.marked}>finished plan
+              <svg viewBox="0 0 200 20" preserveAspectRatio="none" aria-hidden="true">
+                <Ink d="M3 10C60 5 130 5 197 8" from={0.93} to={0.97} /><Ink d="M190 14C130 11 70 12 14 16" from={0.97} to={1} />
+              </svg></span>
+          </h2>
           <ol ref={list} className={styles.steps}>
             {STEPS.map(({ title, detail }) => (
               <li key={title}>
-                <strong>{title}</strong>
-                <p>{detail}</p>
+                <strong><span>{title}</span></strong>
+                <p>{detail.split(" ").map((word, index) => (
+                  <span key={index} style={{ "--word": index } as CSSProperties}>{word} </span>
+                ))}</p>
               </li>
             ))}
           </ol>
