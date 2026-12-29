@@ -1,4 +1,4 @@
-// The home page draws a board while it scrolls, and shows it finished when motion is reduced.
+// The home page: drawing on the hero, the board that is drawn by scrolling, and the feature tiles.
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 
@@ -64,7 +64,58 @@ try {
   const token = await page.evaluate((board) => localStorage.getItem("canvasflow:token:" + board), id);
   await context.close();
   await fetch(`${api}/board/${id}`, { method: "DELETE", headers: { Authorization: "Bearer " + token } });
-  console.log("PASS the home page board is drawn by scrolling, and is complete with reduced motion");
+  // --- A visitor draws on the hero, moves a note, and keeps the drawing as a board.
+  {
+    const { page, context, errors } = await open();
+    const hero = page.locator("section").first();
+    const box = await hero.boundingBox();
+    const hint = page.getByText("This is a real board. Draw on it.");
+    await hint.waitFor();
+    await page.mouse.click(box.x + 40, box.y + 30);
+    assert.ok(await hint.isVisible(), "a click is not a drawing");
+    for (const row of [30, 60]) {
+      await page.mouse.move(box.x + 60, box.y + row);
+      await page.mouse.down();
+      await page.mouse.move(box.x + 360, box.y + row + 10, { steps: 12 });
+      await page.mouse.up();
+    }
+    const note = page.getByText("Yes! Let’s test it on Friday");
+    const before = await note.boundingBox();
+    await page.mouse.move(before.x + 90, before.y + 90);
+    await page.mouse.down();
+    await page.mouse.move(before.x + 50, before.y + 150, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForFunction(({ y }) => Math.abs([...document.querySelectorAll("[data-note]")][1].getBoundingClientRect().y - y - 60) < 4, before);
+
+    await page.getByRole("button", { name: "Clear the drawing" }).click();
+    await hint.waitFor();
+    await page.mouse.move(box.x + 60, box.y + 40);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 360, box.y + 50, { steps: 12 });
+    await page.mouse.up();
+
+    // --- The tiles respond.
+    await page.getByRole("button", { name: "Monday 3" }).click();
+    await page.getByRole("button", { name: "Monday 4", pressed: true }).waitFor();
+    await page.getByLabel("Steps, separated by commas").fill("Plan, Build");
+    assert.deepEqual(await page.locator("article li").allInnerTexts(), ["Plan", "Build"]);
+    await page.getByRole("button", { name: "Start the timer" }).click();
+    await page.getByText("2:58").waitFor();
+
+    await page.getByRole("button", { name: "Keep drawing on a board" }).click();
+    await page.waitForURL(/\/board\/[\w-]+$/);
+    const id = page.url().split("/").pop();
+    const headers = { Authorization: "Bearer " + await page.evaluate((board) => localStorage.getItem("canvasflow:token:" + board), id) };
+    const board = await (await fetch(`${api}/board/${id}`, { headers })).json();
+    assert.equal(board.title, "My first sketch");
+    assert.equal(board.elements.length, 1);
+    assert.equal(board.elements[0].type, "pencil");
+    assert.ok(board.elements[0].points.length > 5);
+    assert.deepEqual(errors, []);
+    await context.close();
+    await fetch(`${api}/board/${id}`, { method: "DELETE", headers });
+  }
+  console.log("PASS visitors can draw on the hero, keep the drawing and try the tiles; the home page board is drawn by scrolling, and is complete with reduced motion");
 } finally {
   await browser.close();
 }

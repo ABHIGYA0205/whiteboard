@@ -1,0 +1,175 @@
+/* The colors come from app/home.module.css: a violet board, or a dark one in the dark theme. */
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background-color: var(--hero-bg);
+  background-image: radial-gradient(var(--hero-dots) 1.3px, transparent 1.5px);
+  background-size: 26px 26px;
+  color: #fff;
+  cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
+  /* A finger can still scroll the page. Sideways it draws. */
+  touch-action: pan-y;
+}
+
+.inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 560px);
+  align-items: center;
+  gap: 24px;
+  width: min(100%, 1240px);
+  min-height: min(680px, calc(100dvh - 150px));
+  margin-inline: auto;
+  padding: 44px clamp(16px, 5vw, 58px) 84px;
+}
+
+.copy { position: relative; z-index: 3; pointer-events: none; }
+.copy :global(a), .copy :global(button) { pointer-events: auto; }
+
+.scene { position: relative; height: 460px; }
+
+.links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.note {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  align-items: center;
+  width: 198px;
+  min-height: 150px;
+  padding: 20px;
+  border-radius: 7px;
+  color: #1c1042;
+  font-size: 21px;
+  font-weight: 620;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  cursor: grab;
+  touch-action: none;
+  box-shadow: 0 16px 30px -12px rgb(8 2 34 / 0.6);
+  transition: scale 160ms ease-out, box-shadow 160ms ease-out;
+}
+
+.note[data-held] { z-index: 2; cursor: grabbing; scale: 1.05; box-shadow: 0 30px 44px -14px rgb(8 2 34 / 0.65); }
+.yellow { left: 0; top: 34px; background: var(--yellow); rotate: -5deg; }
+.pink { right: 0; top: 140px; background: var(--pink); rotate: 4deg; }
+.mint { left: 34px; bottom: 6px; background: var(--mint); rotate: 3deg; }
+
+.pointer { position: absolute; z-index: 2; pointer-events: none; }
+.pointer svg { display: block; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; }
+.pointer > span {
+  position: absolute;
+  left: 15px;
+  top: 19px;
+  padding: 4px 10px;
+  border: 1.5px solid #fff;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 680;
+}
+.maya { left: 41%; top: 47%; fill: #ff5a36; }
+.maya > span { background: #ff5a36; }
+.arjun { right: 21%; bottom: 19%; fill: #1c1042; }
+.arjun > span { background: #1c1042; }
+
+.ink { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; }
+
+.tray {
+  position: absolute;
+  z-index: 4;
+  bottom: 24px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  translate: -50% 0;
+  white-space: nowrap;
+}
+
+.tray p {
+  margin: 0;
+  padding: 11px 18px;
+  border-radius: 99px;
+  background: #1c1042;
+  font-size: 15px;
+  font-weight: 620;
+  pointer-events: none;
+}
+
+.tray button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 48px;
+  border-radius: 99px;
+  font-size: 15px;
+  font-weight: 680;
+}
+.keep { padding-inline: 22px; background: #fff; color: #1c1042; }
+.keep:hover { background: var(--yellow); }
+.clear { width: 48px; background: #1c1042; color: #fff; }
+.clear:hover { background: #33206b; }
+
+/* The dark navy parts need an edge on the dark board. */
+:global([data-theme="dark"]) .tray p, :global([data-theme="dark"]) .clear { background: #2c2152; }
+:global([data-theme="dark"]) .links { stroke: #b9adde; }
+:global([data-theme="dark"]) .hero { border-bottom: 1px solid var(--panel-border); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .links path { stroke-dasharray: 1 1.1; animation: link 620ms cubic-bezier(0.5, 0, 0.2, 1) both; }
+  .links path:nth-child(1) { animation-delay: 900ms; }
+  .links path:nth-child(2) { animation-delay: 1400ms; animation-duration: 260ms; }
+  .links path:nth-child(3) { animation-delay: 1700ms; }
+  .links path:nth-child(4) { animation-delay: 2200ms; animation-duration: 260ms; }
+  /* The notes land on the board, and two people keep working on it. */
+  .yellow { animation: land 480ms 120ms cubic-bezier(0.2, 1.3, 0.4, 1) backwards; }
+  .pink { animation: land 480ms 340ms cubic-bezier(0.2, 1.3, 0.4, 1) backwards; }
+  .mint { animation: land 480ms 560ms cubic-bezier(0.2, 1.3, 0.4, 1) backwards; }
+  .maya { animation: maya 11s ease-in-out infinite; }
+  .arjun { animation: arjun 13s ease-in-out infinite; }
+  .tray[data-drawn="true"] .keep { animation: land 320ms cubic-bezier(0.2, 1.3, 0.4, 1); }
+}
+
+@keyframes link { from { stroke-dashoffset: 1.05; } to { stroke-dashoffset: 0; } }
+@keyframes land { from { opacity: 0; scale: 1.35; } }
+@keyframes maya {
+  0%, 16%, 100% { transform: translate(0, 0); }
+  28%, 46% { transform: translate(-96px, -84px); }
+  60%, 78% { transform: translate(120px, -34px); }
+}
+@keyframes arjun {
+  0%, 20%, 100% { transform: translate(0, 0); }
+  34%, 52% { transform: translate(-150px, 22px); }
+  68%, 84% { transform: translate(28px, -118px); }
+}
+
+@media (max-width: 980px) {
+  .inner { grid-template-columns: minmax(0, 1fr); gap: 20px; min-height: 0; padding-block: 40px 88px; }
+  .scene { width: min(100%, 520px); height: 340px; }
+  .note { width: 150px; min-height: 112px; padding: 14px; font-size: 16px; }
+  .yellow { top: 8px; }
+  .pink { top: 92px; }
+  .maya { left: 44%; }
+  @keyframes maya {
+    0%, 16%, 100% { transform: translate(0, 0); }
+    40%, 70% { transform: translate(-60px, -50px); }
+  }
+  @keyframes arjun {
+    0%, 20%, 100% { transform: translate(0, 0); }
+    45%, 75% { transform: translate(-70px, -40px); }
+  }
+}

@@ -43,7 +43,7 @@
   border: 1px solid var(--panel-border);
   border-radius: 14px;
   /* The board under a touch of the hero's violet. */
-  background: color-mix(in srgb, var(--canvas-bg), #7c5cff 9%);
+  background: color-mix(in srgb, var(--sidebar-bg), #7c5cff 6%);
 }
 
 .grid { fill: none; stroke: var(--panel-border); stroke-width: 0.7; opacity: 0.6; }
@@ -90,8 +90,8 @@
 
 .maya, .arjun { transform: translate(150px, 92px); }
 .maya, .arjun, .you { stroke: #fff; stroke-width: 1.4; stroke-linejoin: round; }
-.maya { fill: #0e7490; }
-.arjun { fill: #be185d; }
+.maya { fill: #d93a17; }
+.arjun { fill: #1c1042; }
 .you { fill: #6d4ae0; }
 .maya text, .arjun text, .you text { fill: #fff; stroke: none; font-size: 15px; font-weight: 650; }
 
