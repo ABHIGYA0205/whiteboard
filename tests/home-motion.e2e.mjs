@@ -95,10 +95,10 @@ try {
     await page.mouse.up();
 
     // --- The tiles respond.
-    await page.getByRole("button", { name: "Monday 3" }).click();
-    await page.getByRole("button", { name: "Monday 4", pressed: true }).waitFor();
+    await page.getByRole("button", { name: "Monday 19 January, 3 votes" }).click();
+    await page.getByRole("button", { name: "Monday 19 January, 4 votes", pressed: true }).waitFor();
     await page.getByLabel("Steps, separated by commas").fill("Plan, Build");
-    assert.deepEqual(await page.locator("article li").allInnerTexts(), ["Plan", "Build"]);
+    await page.getByRole("img", { name: "Diagram: Plan, then Build" }).waitFor();
     await page.getByRole("button", { name: "Start the timer" }).click();
     await page.getByText("2:58").waitFor();
 

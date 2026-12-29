@@ -21,6 +21,7 @@ import {
   ImageSizeLimitError,
   StorageBackendError
 } from "../utils/storage";
+import { findSignedIn } from "../services/account.service";
 import { signBoardToken, verifyBoardToken, BoardRole } from "../utils/token";
 import { env } from "../utils/env";
 import type { BoardDocument, BoardOp } from "@shared/types";
@@ -165,8 +166,11 @@ export async function createBoardController(request: Request, response: Response
       response.status(400).json({ error: "The board file contains invalid or duplicate elements." });
       return;
     }
-    const board = await createBoard(undefined, legacyOwnerId, { title, elements });
-    response.status(201).json(board);
+    // Signing in is optional. An unknown or expired session creates an ordinary guest board.
+    const session = env.googleClientId ? request.headers["x-account-session"] : undefined;
+    const account = session ? await findSignedIn(session).catch(() => null) : null;
+    const board = await createBoard(undefined, legacyOwnerId, { title, elements, account: account?.id });
+    response.status(201).json(session ? { ...board, inAccount: Boolean(account) } : board);
   } catch (error) {
     if (handleBoardError(response, error)) return;
     if (error instanceof ImageValidationError || error instanceof ImageSizeLimitError) {

@@ -23,6 +23,7 @@ import {
   Scan
 } from "lucide-react";
 import { useBoardStore } from "@/store/boardStore";
+import { AccountButton } from "@/components/Common/AccountDialog";
 import { CanvasFlowLogo } from "@/components/Common/CanvasFlowLogo";
 import { exportSelectionToImage } from "@/components/Canvas/drawingUtils";
 import { exportToSvg } from "@/components/Canvas/svgExport";
@@ -424,6 +425,7 @@ export function Sidebar({ boardId, boardTitle, mobileTitleEditor, saveStatus, is
 
         <div className="sidebar-section">
           <h4>Links</h4>
+          <div onClick={() => setIsOpen(false)}><AccountButton className="menu-item menu-item-start" /></div>
           <button className="menu-item" onClick={() => window.location.href = "/"} aria-label="Go to homepage">
             <Globe size={16} />
             <span>Workspace home</span>

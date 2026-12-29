@@ -103,6 +103,10 @@ describe("text layout", () => {
     assert.deepEqual(wrapText("abcdefghij kl", 4, measure), ["abcd", "efgh", "ij", "kl"]);
     assert.deepEqual(wrapText("", 4, measure), [""]);
   });
+  test("keeps the words of a shape label whole", () => {
+    assert.deepEqual(wrapText("Decision", 5, measure, false), ["Decision"]);
+    assert.deepEqual(wrapText("Big Decision now", 5, measure, false), ["Big", "Decision", "now"]);
+  });
   test("always finishes, even without room for a character", () => {
     assert.deepEqual(wrapText("abc", 0, measure), ["a", "b", "c"]);
   });

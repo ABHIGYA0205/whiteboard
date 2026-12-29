@@ -1,0 +1,46 @@
+.dialog {
+  width: min(420px, 94vw);
+  max-height: 90dvh;
+  padding: 0;
+  border: 1px solid var(--modal-border);
+  border-radius: 20px;
+  background: var(--modal-bg);
+  color: var(--text);
+  box-shadow: 0 24px 90px rgb(6 7 26 / 0.4);
+  font: inherit;
+}
+.dialog::backdrop { background: rgb(4 6 23 / 0.6); backdrop-filter: blur(5px); }
+
+.body { position: relative; display: grid; justify-items: start; gap: 16px; padding: 28px clamp(20px, 6vw, 30px) 26px; }
+.body h2 { max-width: 14em; margin: 0; padding-right: 30px; font-size: 24px; line-height: 1.12; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+.body p { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.body p[role="alert"] { color: var(--workspace-error-text); }
+.body small { color: var(--muted); font-size: 13px; line-height: 1.5; }
+.body small :is(a, button) { display: inline; padding: 0; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.body :is(a, button):focus-visible { outline: 2px solid var(--workspace-accent-text); outline-offset: 2px; }
+.body button:disabled { opacity: 0.55; }
+
+/* Google draws its button into this box. Keep the height, so nothing jumps when it arrives. */
+.google { min-height: 44px; color-scheme: light; }
+.google[aria-busy="true"] { opacity: 0.5; pointer-events: none; }
+
+.guest, .save {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-width: min(280px, 100%);
+  min-height: 44px;
+  padding-inline: 18px;
+  border: 1px solid var(--modal-border);
+  border-radius: 99px;
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 600;
+}
+.guest:hover { background: var(--hover-bg); }
+.save { border-color: transparent; background: #6431f5; color: #fff; }
+.save:hover { background: #7547ff; }
+
+.close { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; color: var(--muted); }
+.close:hover { background: var(--hover-bg); }

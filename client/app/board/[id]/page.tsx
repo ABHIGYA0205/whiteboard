@@ -9,6 +9,7 @@ import { Sidebar } from "@/components/Sidebar";
 import { PropertiesPanel } from "@/components/PropertiesPanel";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { deleteBoardRemote, getBoard, saveBoardChanges, claimBoard, renameBoard } from "@/lib/api";
+import { openAccountBoard } from "@/store/accountStore";
 import { clearToken, getToken, setToken, decodeRole, type BoardRole } from "@/lib/boardAuth";
 import { clearLegacyTitle, readLegacyTitle, rememberRecentBoard, removeRecentBoard } from "@/lib/recentBoards";
 import { useSocket } from "@/hooks/useSocket";
@@ -90,6 +91,7 @@ export default function BoardPage({ params }: BoardPageProps) {
   const flushSave = useRef<(() => void) | null>(null);
   const [saveStatus, setSaveStatus] = useState<"saved" | "saving" | "error">("saved");
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [isReconnecting, setIsReconnecting] = useState(false);
   const [clearedElementsBackup, setClearedElementsBackup] = useState<WhiteboardElement[] | null>(null);
 
   const [workshop, setWorkshop] = useState<LiveWorkshop | null>(null);
@@ -211,11 +213,19 @@ export default function BoardPage({ params }: BoardPageProps) {
     setIsUnauthenticated(false);
     setSaveStatus("saved");
     setSaveError(null);
+    setIsReconnecting(false);
     setTitleError(null);
     setClearedElementsBackup(null);
     const load = async () => {
       try {
-        let board = await getBoard(boardId, controller.signal);
+        // On a new device the account knows which boards are yours, but this browser has no key yet.
+        if (!getToken(boardId)) await openAccountBoard(boardId);
+        if (controller.signal.aborted) return;
+        let board = await getBoard(boardId, controller.signal).catch(async (error) => {
+          // The key of this browser may have expired.
+          if (error?.status === 401 && await openAccountBoard(boardId)) return getBoard(boardId, controller.signal);
+          throw error;
+        });
         if (controller.signal.aborted) return;
         if (!getToken(boardId) && board.claimable) {
           try {
@@ -277,6 +287,7 @@ export default function BoardPage({ params }: BoardPageProps) {
     let saving = false;
     let retryAt = 0;
     let retryDelay = 1000;
+    let failures = 0;
 
     const save = async () => {
       const state = useBoardStore.getState();
@@ -296,8 +307,10 @@ export default function BoardPage({ params }: BoardPageProps) {
         state.mergeRemoteElements(result.elements, result.deletedIds, result.version, "committed");
         state.acknowledgeLocalChanges(changes);
         retryDelay = 1000;
+        failures = 0;
         setSaveStatus("saved");
         setSaveError(null);
+        setIsReconnecting(false);
       } catch (error: any) {
         if (controller.signal.aborted) return;
         if (error?.status === 401 || error?.status === 403) {
@@ -307,8 +320,13 @@ export default function BoardPage({ params }: BoardPageProps) {
         }
         retryAt = Date.now() + Math.max(retryDelay, error?.retryAfterMs ?? 0);
         retryDelay = Math.min(retryDelay * 2, 15000);
-        setSaveStatus("error");
-        setSaveError(error instanceof Error ? error.message : "Auto-save failed.");
+        // Offline, or the server is restarting. Nothing is lost and saving goes on by itself, so say so
+        // calmly, and only when it lasts longer than a hiccup.
+        const isTemporary = !error?.status || error.status >= 502;
+        failures++;
+        setSaveStatus(isTemporary ? "saving" : "error");
+        setSaveError(isTemporary ? null : error instanceof Error ? error.message : "Auto-save failed.");
+        setIsReconnecting(isTemporary && failures > 1);
       } finally {
         saving = false;
       }
@@ -841,6 +859,11 @@ export default function BoardPage({ params }: BoardPageProps) {
         </div>
       )}
 
+      {isReconnecting && !saveError && !titleError && (
+        <div className="status-banner" data-calm="true" role="status">
+          Reconnecting. Keep this tab open, and your changes will be saved.
+        </div>
+      )}
       {saveError || titleError ? <div className="status-banner" role="alert">{saveError || titleError}</div> : null}
     </main>
   );

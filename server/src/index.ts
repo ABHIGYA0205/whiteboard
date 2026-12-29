@@ -4,6 +4,7 @@ import express from "express";
 import http from "http";
 import mongoose from "mongoose";
 import { Server } from "socket.io";
+import { accountRouter } from "./routes/account";
 import { workspaceRouter } from "./routes/workspace";
 import { boardRouter } from "./routes/board";
 import { aiRouter } from "./routes/ai";
@@ -26,10 +27,13 @@ async function start() {
       console.log("Connected to MongoDB successfully");
     } catch (err: any) {
       console.warn(`MongoDB unavailable: ${err?.message || err}. Retrying connection.`);
-      setTimeout(connectMongo, 10000);
+      setTimeout(connectMongo, 2000);
     }
   };
   void connectMongo();
+
+  // Every request that waits for the database adds one listener.
+  mongoose.connection.setMaxListeners(0);
 
   const app = express();
   app.disable("x-powered-by");
@@ -81,6 +85,19 @@ async function start() {
   // Allow an 8 MB image to reach the handler after base64 encoding.
   app.use(express.json({ limit: "12mb" }));
 
+  // After a restart the database needs a moment. Waiting is better than refusing a save or a new board.
+  app.use(["/account", "/workspaces", "/board"], (_request, _response, next) => {
+    if (mongoose.connection.readyState === 1) return next();
+    const done = () => {
+      clearTimeout(timer);
+      mongoose.connection.off("connected", done);
+      next();
+    };
+    const timer = setTimeout(done, 8000);
+    mongoose.connection.on("connected", done);
+  });
+
+  app.use("/account", accountRouter);
   app.use("/workspaces", workspaceRouter);
   app.use("/board", boardRouter);
   app.use("/ai", aiRouter);

@@ -229,6 +229,18 @@ For a production server, set `NODE_ENV=production`, a stable random `BOARD_SECRE
 
 Open Actions → AI summary. Add a transcript if you have one, then generate and review the editable draft. The [browser Summarizer API](https://developer.chrome.com/docs/ai/summarizer-api) runs locally when supported. A model download may be necessary. Generation uses the first 12,000 characters of combined notes and board text. If unavailable, the labeled outline shows the first eight unique lines. Both paths append the complete checklist directly from the board.
 
+### Optional accounts
+
+Nobody has to sign in. Guests can create, share and join boards, and their browser keeps the keys. Signing in with Google adds one thing: the person's boards open on every device. Without the two settings below, the sign-in button is hidden and the app is guest-only.
+
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), create a client of type **Web application**. Under **Authorized JavaScript origins** add the public web address, such as `https://example.com`, without a path. For local work also add `http://localhost` and `http://localhost:3000`. No redirect address and no client secret are needed.
+2. Under **Branding**, fill in the home page and the privacy page (`/privacy`). Read that page first and change it to fit your deployment. Under **Audience**, publish the app, or only the listed test users can sign in.
+3. Set the client ID as `GOOGLE_CLIENT_ID` on the API and as `NEXT_PUBLIC_GOOGLE_CLIENT_ID` on the web client, then rebuild the web client. Docker Compose uses the first for both.
+
+The API checks Google's signed token and stores the person's Google id, name and email address. Sessions last 60 days and are stored as hashes. Boards created while signed in belong to the account. Older boards are added when the person chooses **Save boards from this browser**, because a browser may be shared. Signing out removes the account's boards from that browser. Team boards stay with their workspace.
+
+`tests/accounts.e2e.mjs` covers this with a local key. It needs `GOOGLE_CLIENT_ID` and `GOOGLE_CERTS_URL`, and the API only reads the second one when `NODE_ENV=test`.
+
 ### Live workshops
 
 In the board menu, choose Workshop. Owners can run a 1–120 minute countdown and a single-choice poll. Owners and editors can change their votes, viewers can watch, and everyone sees totals. A tab keeps its ballot across reloads. This is informal voting, with no identity verification. The server keeps live sessions in memory until restart or two minutes after the last participant leaves. Use a single API instance for shared live state.

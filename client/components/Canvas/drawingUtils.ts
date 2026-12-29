@@ -691,9 +691,9 @@ function drawArrowHead(
   context.restore();
 }
 
-/** The lines of a shape's label, wrapped to stay inside the shape. */
+/** The lines of a shape's label, wrapped between words. A label is short, so a split word looks broken. */
 export function wrapShapeText(text: string, width: number, fontSize: number) {
-  return wrapText(text, Math.max(width - 16, fontSize), textMeasurer(`600 ${fontSize}px ${NOTE_FONT}`, fontSize));
+  return wrapText(text, Math.max(width - 16, fontSize), textMeasurer(`600 ${fontSize}px ${NOTE_FONT}`, fontSize), false);
 }
 
 export function drawShapeText(

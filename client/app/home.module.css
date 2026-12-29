@@ -10,21 +10,17 @@
   /* The hero and the note colors. */
   --hero-bg: #6431f5;
   --hero-dots: rgb(255 255 255 / 0.2);
-  --note-ink: #1c1042;
   --yellow: #ffe14d;
   --pink: #ff9fc6;
   --mint: #7ff0b8;
   --blue: #8fdcff;
   /* The large colored areas: the note colors here, a dark tint of them in the dark theme. */
   --area-ink: #1c1042;
-  --area-field: rgb(255 255 255 / 0.62);
-  --area-line: #1c1042;
   --yellow-area: var(--yellow);
   --pink-area: var(--pink);
   --mint-area: var(--mint);
   --blue-area: var(--blue);
   --yellow-strong: #ffb52e;
-  --pink-strong: #1c1042;
   min-height: 100dvh;
   background: var(--canvas-bg);
   color: var(--fg);
@@ -45,14 +41,11 @@
   --mint: #6fc7a0;
   --blue: #7fb9d6;
   --area-ink: #ece9f5;
-  --area-field: rgb(255 255 255 / 0.05);
-  --area-line: rgb(255 255 255 / 0.2);
   --yellow-area: #272213;
   --pink-area: #2a1a26;
   --mint-area: #15261f;
   --blue-area: #15222d;
   --yellow-strong: #6f5a1c;
-  --pink-strong: var(--pink);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -128,6 +121,29 @@
   flex: 0 0 44px;
   margin-left: auto;
 }
+
+.accountButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 14px;
+  border: 1px solid var(--panel-border);
+  border-radius: 99px;
+  color: var(--fg);
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.accountButton:hover { background: var(--hover-bg); }
+.accountButton span { max-width: 11ch; overflow: hidden; text-overflow: ellipsis; }
+
+.accountHint { margin: 14px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.accountHint button, .textButton { padding: 0; color: var(--fg); font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.textButton { margin-top: 12px; min-height: 40px; }
+
+.footer { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 64px; padding-top: 22px; border-top: 1px solid var(--panel-border); color: var(--muted); font-size: 14px; }
+.footer a { color: inherit; text-underline-offset: 3px; }
 
 .container { --workspace-gutter: 16px; padding-block: clamp(34px, 5vw, 60px) 88px; }
 
@@ -574,4 +590,11 @@
   .invite input, .invite button { min-height: 44px; }
 }
 
-@media (max-width: 490px) { .header .brand { font-size: 0; gap: 0; } .headerInner { gap: 5px; } }
+@media (max-width: 490px) {
+  .header .brand { font-size: 0; gap: 0; }
+  .headerInner { gap: 5px; }
+  .accountButton { justify-content: center; flex: 0 0 44px; padding: 0; }
+  .accountButton span { display: none; }
+}
+/* The templates start right below the hero, so their link is the one to give up. */
+@media (max-width: 370px) { .headerInner:has(.accountButton) nav a:last-child { display: none; } }

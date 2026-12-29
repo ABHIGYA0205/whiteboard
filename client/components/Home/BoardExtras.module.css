@@ -1,137 +1,115 @@
-.extras { margin-top: clamp(48px, 7vw, 92px); }
-
-.extras h2 {
-  margin: 0 0 22px;
-  font-size: clamp(28px, 3.5vw, 44px);
-  font-weight: 680;
-  line-height: 1.04;
-  letter-spacing: -0.045em;
+/* One quiet surface, divided by hairlines. Violet is the only accent, and it marks what is active. */
+.extras {
+  --accent-line: #6d45f0;
+  --accent-text: #5b34dc;
+  --hair: var(--panel-border);
+  --faint: color-mix(in srgb, var(--fg), transparent 82%);
+  margin-top: clamp(56px, 8vw, 110px);
 }
+:global([data-theme="dark"]) .extras { --accent-line: #9a7dff; --accent-text: #b9a5ff; }
 
-.tiles { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
+.intro { display: grid; grid-template-columns: 1.1fr 1fr; align-items: end; gap: 14px 48px; margin-bottom: 30px; }
+.intro h2 { max-width: 11em; margin: 0; font-size: clamp(30px, 3.9vw, 50px); font-weight: 660; line-height: 1.02; letter-spacing: -0.05em; text-wrap: balance; }
+.intro p { max-width: 44ch; margin: 0 0 4px; color: var(--muted); font-size: 17px; line-height: 1.5; }
 
-.tile {
-  min-width: 0;
-  padding: clamp(20px, 2.6vw, 32px);
-  border-radius: 20px;
-  color: var(--area-ink);
-}
-
-.tile h3 { margin: 0; font-size: clamp(20px, 2vw, 25px); font-weight: 680; line-height: 1.12; letter-spacing: -0.035em; }
-.tile :global(button), .tile :global(input) { touch-action: manipulation; }
-.tile :global(button):focus-visible, .tile input:focus-visible { outline: 3px solid var(--area-ink); outline-offset: 3px; }
-
-.poll { background: var(--yellow-area); }
-.timer { display: grid; justify-items: center; gap: 18px; background: var(--pink-area); }
-.timer h3 { justify-self: start; }
-.diagram { --step-line: var(--area-ink); grid-column: 1 / -1; background: var(--mint-area); }
-
-.poll [role="group"] { display: grid; gap: 9px; margin-top: 22px; }
-.poll p { margin: 0 0 3px; font-size: 16px; font-weight: 550; }
-.poll button {
-  position: relative;
-  isolation: isolate;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.frame {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
   overflow: hidden;
-  min-height: 50px;
-  padding-inline: 16px;
-  border: 2px solid var(--area-line);
-  border-radius: 10px;
-  background: var(--area-field);
-  color: inherit;
-  font-size: 16px;
-  font-weight: 650;
+  border: 1px solid var(--hair);
+  border-radius: 14px;
+  background: var(--sidebar-bg);
 }
-.poll button[aria-pressed="true"] { border-color: var(--area-ink); box-shadow: inset 0 0 0 1px var(--area-ink); }
-.bar { position: absolute; inset: 0; z-index: -1; background: var(--yellow-strong); transform-origin: 0 50%; }
+.frame h3 { margin: 0; font-size: 17px; font-weight: 640; letter-spacing: -0.02em; }
+.frame p { margin: 4px 0 0; color: var(--muted); font-size: 15px; line-height: 1.45; }
+.frame :is(button, input):focus-visible { outline: 2px solid var(--accent-line); outline-offset: 2px; }
 
-.dial { position: relative; display: grid; place-items: center; width: 156px; }
-.dial svg { grid-area: 1 / 1; width: 100%; rotate: -90deg; }
-.dial circle { fill: none; stroke: color-mix(in srgb, var(--area-ink), transparent 84%); stroke-width: 11; }
-.dial circle + circle { stroke: var(--pink-strong); stroke-linecap: round; }
-.dial span { grid-area: 1 / 1; font-size: 37px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -0.04em; }
-.timer button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  padding-inline: 18px;
-  border-radius: 99px;
-  background: var(--pink-strong);
-  color: var(--pink-area);
-  font-size: 15px;
-  font-weight: 650;
+/* --- Diagram --- */
+.diagram { grid-column: 1 / -1; border-bottom: 1px solid var(--hair); }
+.sheet {
+  display: grid;
+  place-items: center;
+  padding: 26px 20px;
+  border-bottom: 1px solid var(--hair);
+  background: radial-gradient(var(--faint) 0.9px, transparent 1.1px) 0 0 / 20px 20px var(--canvas-bg);
 }
+.horizontal { display: block; width: min(100%, 960px); }
+.vertical { display: none; }
+.link { fill: none; stroke: var(--accent-line); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.step rect { fill: var(--sidebar-bg); stroke: color-mix(in srgb, var(--fg), transparent 68%); stroke-width: 1.2; }
+.step text { fill: var(--fg); font-size: 15px; font-weight: 560; letter-spacing: -0.01em; }
+.step[data-last="true"] rect { fill: var(--accent-line); stroke: var(--accent-line); }
+.step[data-last="true"] text { fill: #fff; }
+:global([data-theme="dark"]) .step[data-last="true"] text { fill: #150d2e; }
 
-.diagram label { display: grid; gap: 7px; max-width: 520px; margin-top: 18px; font-size: 15px; font-weight: 550; }
-.diagram input {
+.caption { display: grid; grid-template-columns: 1fr 1.2fr; align-items: center; gap: 16px 40px; padding: 24px clamp(20px, 2.6vw, 32px); }
+.caption label { display: grid; gap: 7px; min-width: 0; color: var(--muted); font-size: 13px; }
+.caption input {
   min-width: 0;
-  min-height: 50px;
-  padding-inline: 14px;
-  border: 2px solid var(--area-line);
-  border-radius: 10px;
-  background: var(--area-field);
-  color: inherit;
+  min-height: 44px;
+  padding-inline: 13px;
+  border: 1px solid var(--hair);
+  border-radius: 8px;
+  background: var(--canvas-bg);
+  color: var(--fg);
   font: inherit;
-  font-size: 17px;
-  font-weight: 600;
-}
-.diagram ol { display: flex; flex-wrap: wrap; gap: 14px 46px; margin: 24px 0 0; padding: 0; list-style: none; }
-.diagram li { position: relative; display: flex; min-width: 0; }
-.diagram li > span {
-  min-width: 112px;
-  max-width: 210px;
-  overflow: hidden;
-  padding: 19px 20px;
-  border: 2.5px solid var(--step-line);
-  border-radius: 11px;
-  background: var(--area-field);
-  font-size: 17px;
-  font-weight: 650;
-  text-align: center;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* The arrow to the next step. */
-.diagram li:not(:last-child)::before {
-  content: "";
-  position: absolute;
-  left: calc(100% + 6px);
-  top: calc(50% - 1.25px);
-  width: 30px;
-  height: 2.5px;
-  border-radius: 2px;
-  background: var(--step-line);
-}
-.diagram li:not(:last-child)::after {
-  content: "";
-  position: absolute;
-  left: calc(100% + 25px);
-  top: calc(50% - 5.5px);
-  width: 11px;
-  height: 11px;
-  border-top: 2.5px solid var(--step-line);
-  border-right: 2.5px solid var(--step-line);
-  rotate: 45deg;
+  font-size: 16px;
 }
 
-/* Color in the dark theme comes from lines and fills, not from the tile. */
-:global([data-theme="dark"]) .diagram { --step-line: var(--mint); }
-:global([data-theme="dark"]) .poll h3 { color: var(--yellow); }
-:global([data-theme="dark"]) .timer h3 { color: var(--pink); }
-:global([data-theme="dark"]) .diagram h3 { color: var(--mint); }
+/* --- Poll --- */
+.poll, .timer { padding: clamp(22px, 2.6vw, 32px); }
+.poll { border-right: 1px solid var(--hair); }
+.poll [role="group"] { display: grid; margin-top: 24px; }
+.poll strong { padding-bottom: 10px; font-size: 15px; font-weight: 600; }
+.poll button { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: stretch; gap: 10px; width: 100%; padding: 13px 0 14px; border-top: 1px solid var(--hair); color: var(--fg); text-align: left; }
+.option { display: flex; align-items: center; gap: 11px; font-size: 15px; font-weight: 500; }
+.mark { flex: none; width: 16px; height: 16px; border: 1.5px solid color-mix(in srgb, var(--fg), transparent 55%); border-radius: 50%; }
+.poll button:hover .mark { border-color: var(--accent-line); }
+.poll button[aria-pressed="true"] .mark { border: 5px solid var(--accent-line); }
+.voters { display: flex; margin-left: auto; }
+.voters i {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  margin-left: -6px;
+  border: 2px solid var(--sidebar-bg);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--sidebar-bg), var(--fg) 16%);
+  font-size: 10.5px;
+  font-style: normal;
+  font-weight: 650;
+}
+.voters i[data-you="true"] { background: var(--accent-line); color: #fff; }
+.poll b { width: 4ch; font-size: 14px; font-weight: 560; font-variant-numeric: tabular-nums; text-align: right; }
+.track { display: block; height: 3px; overflow: hidden; border-radius: 3px; background: var(--faint); }
+.track span { display: block; height: 100%; border-radius: 3px; background: color-mix(in srgb, var(--fg), transparent 52%); transform-origin: 0 50%; }
+.poll button[data-leads="true"] .track span { background: var(--accent-line); }
+
+/* --- Timer --- */
+.timer { display: flex; flex-direction: column; }
+.dial { display: grid; place-items: center; flex: 1; padding-block: 18px; }
+.dial svg { grid-area: 1 / 1; width: 184px; }
+.dial line { stroke: color-mix(in srgb, var(--fg), transparent 30%); stroke-width: 1.3; stroke-linecap: round; }
+.dial line[data-past="true"] { stroke: var(--faint); }
+.dial span { grid-area: 1 / 1; font-size: 46px; font-weight: 420; font-variant-numeric: tabular-nums; letter-spacing: -0.045em; }
+.controls { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.controls > button { display: grid; place-items: center; flex: none; width: 44px; height: 44px; border: 1px solid var(--hair); border-radius: 50%; color: var(--fg); }
+.controls > button:hover { background: var(--hover-bg); }
+.controls .play { border-color: transparent; background: var(--fg); color: var(--sidebar-bg); }
+.controls .play:hover { background: color-mix(in srgb, var(--fg), var(--accent-line) 30%); }
+.controls [role="group"] { display: flex; }
+.controls [role="group"] button { min-height: 44px; padding-inline: 11px; color: var(--muted); font-size: 14px; font-weight: 550; white-space: nowrap; }
+.controls [role="group"] button[aria-pressed="true"] { color: var(--accent-text); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .bar { transition: transform 420ms cubic-bezier(0.2, 0.9, 0.3, 1); }
-  .dial circle { transition: stroke-dashoffset 900ms linear; }
+  .track span { transition: transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+  .dial line { transition: stroke 240ms linear; }
 }
 
 @media (max-width: 740px) {
-  .tiles { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .diagram ol { display: grid; gap: 34px; }
-  .diagram li > span { width: 100%; max-width: none; }
-  .diagram li:not(:last-child)::before { left: calc(50% - 1.25px); top: calc(100% + 4px); width: 2.5px; height: 24px; }
-  .diagram li:not(:last-child)::after { left: calc(50% - 6.5px); top: calc(100% + 15px); rotate: 135deg; }
+  .intro, .frame, .caption { grid-template-columns: minmax(0, 1fr); }
+  .poll { border-right: 0; border-bottom: 1px solid var(--hair); }
+  .horizontal { display: none; }
+  .vertical { display: block; width: min(100%, 250px); }
 }

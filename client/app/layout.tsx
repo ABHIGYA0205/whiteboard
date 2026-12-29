@@ -1,12 +1,14 @@
 import "@/styles/globals.css";
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import { AccountDialog } from "@/components/Common/AccountDialog";
 import { WorkspaceTheme } from "@/components/Common/WorkspaceTheme";
 
 export const metadata: Metadata = {
   title: "Canvas Flow",
   description: "Sketch plans, map workflows, and work together live on a shared whiteboard.",
-  referrer: "no-referrer",
+  // Google sign-in needs to see which site it is on. Other sites only get the origin, never a board link.
+  referrer: "strict-origin-when-cross-origin",
   icons: {
     icon: [
       { url: "/favicon.ico?v=cf4", sizes: "any" },
@@ -43,6 +45,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <WorkspaceTheme />
         {children}
+        <AccountDialog />
       </body>
     </html>
   );

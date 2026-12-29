@@ -26,6 +26,7 @@ services:
       CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:3000,http://localhost:3001}
       BOARD_SECRET: ${BOARD_SECRET:?Set BOARD_SECRET in the Compose .env file}
       TRUST_PROXY: ${TRUST_PROXY:-0}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       POLLINATIONS_API_KEY: ${POLLINATIONS_API_KEY:-}
       WORKSPACE_INTEGRATIONS: ${WORKSPACE_INTEGRATIONS:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
@@ -54,6 +55,7 @@ services:
       dockerfile: client/Dockerfile
       args:
         INTERNAL_API_URL: http://server:4001
+        NEXT_PUBLIC_GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
         NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-}
         NEXT_PUBLIC_SOCKET_URL: ${NEXT_PUBLIC_SOCKET_URL:-}
     ports:
