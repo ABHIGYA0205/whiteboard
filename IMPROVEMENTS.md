@@ -49,7 +49,7 @@ Effort: S < ½ day · M 1–3 days · L 1 week+
   `express-rate-limit` (5/min/IP), require a session, `Promise.race` timeout on the HF calls.
 - [x] **A4.3 Turn it into a job** (M)  
   `POST /ai/enhance` → `{ jobId }`; client polls/streams progress. Stops one request hogging ~90s of polling.
-- [x] **A4.4 Cache results** (S)  
+- [ ] **A4.4 Cache results** (S) — not in the current code  
   Key = hash(prompt + style + sketch). Repeat clicks become free, and demo traffic stops burning HF_TOKEN quota.
 
 ### A5. Trust & scaling — P1
@@ -58,9 +58,9 @@ Effort: S < ½ day · M 1–3 days · L 1 week+
 - [x] **A5.2 Conflict-resilient sync** (L)  
   Structural sync for A2.2–A2.6 with op-based sequencing and optimistic state merge.
 - [x] **A5.3 Input validation everywhere** (M)  
-  Zod schemas in `shared/` for element/cursor/boardId; validate REST bodies and every socket event; typed `ServerToClientEvents`.
+  `shared/validate.ts` checks elements, points and ids, with size limits, for REST bodies, socket events and pasted elements. Written by hand instead of with Zod. Typed `ServerToClientEvents` are still open.
 - [x] **A5.4 Socket + HTTP protections** (S)  
-  `helmet`, per-socket event throttling, max room size.
+  Security headers on the API and the web client, per-socket event limits, 200 connections per room. Headers are set directly instead of with `helmet`. A full script policy (CSP) is still open.
 
 ### A6. Front-end defects — P1
 - [x] **A6.1 Theme-aware canvas** (S)  
@@ -82,7 +82,7 @@ Effort: S < ½ day · M 1–3 days · L 1 week+
 - [x] **A7.2 Get the 27 MB trailer.mp4 out of git** (S)  
   Remove from git cache and replace with lightweight embed or external asset link.
 - [x] **A7.3 ESLint + Prettier** (S)  
-  Add `eslint-config-next`, `.eslintrc.json`, `.prettierrc`, and a `typecheck` script.
+  `eslint.config.mjs` with `eslint-config-next`, run by `npm run lint` and CI. `.prettierrc` exists, but Prettier does not run in CI.
 - [x] **A7.4 Cross-platform dev script** (S)  
   `npm run dev` uses POSIX `&` with no child cleanup. Use `concurrently -k -n client,server`.
 - [x] **A7.5 Client dev script deletes .next on every start** (S)  
@@ -96,17 +96,18 @@ Effort: S < ½ day · M 1–3 days · L 1 week+
 
 ### A8. Quality gates — P1
 - [x] **A8.1 Unit tests for pure logic** (M)  
+  `tests/drawing.test.ts` and `tests/board-input.test.ts` import the code the app runs. The earlier geometry test checked its own copies of these functions.  
   `autoCleanElements` heuristics, geometry helpers in `drawingUtils.ts`, `resizeElement`/`translateElement`.
 - [x] **A8.2 API tests** (M)  
-  Vitest + supertest + mongodb-memory-server: create → get → update → 404/409 paths.
+  `tests/share-auth.e2e.mjs` and `tests/server.collab.e2e.mjs` run against a real API and MongoDB in CI.
 - [x] **A8.3 One Playwright e2e** (M)  
   Create board → draw → reload → element still present.
 - [x] **A8.4 GitHub Actions CI** (S)  
   `typecheck` + `lint` + `test` + `build` on PR.
 - [x] **A8.5 Observability** (S)  
-  Pino/structured logs, `/health/ready` that pings Mongo.
+  `/health/ready` pings Mongo. Logs are plain console output. Structured logs are still open.
 - [x] **A8.6 Env validation at boot** (S)  
-  Zod-parse `process.env` and exit with a clear message.
+  `server/src/utils/env.ts` checks the environment and exits with a clear message.
 
 ### A9. Ship it — P1
 - [x] **A9.1 Deploy** (M)  
@@ -115,8 +116,20 @@ Effort: S < ½ day · M 1–3 days · L 1 week+
   Live link, screenshots, architecture diagram, socket event table, roadmap.
 
 ### A10. Performance — P2
-- [x] **A10.1 Layered canvases / render optimization** (M)
-- [x] **A10.2 Spatial hit-testing and bounds culling** (M)
+- [x] **A10.1 Render optimization** (M)  
+  One frame at a time, on demand. Layered canvases are still open.
+- [x] **A10.2 Bounds culling** (M)  
+  Only elements in view are drawn. With 4,000 elements at 100% zoom, drawing a frame went from 34 ms to 1.5 ms. Hit-testing still checks elements one by one.
 - [x] **A10.3 Dirty checking for saves** (S)  
   Stop JSON.stringify(elements) every 4s — dirty flag / version counter.
 - [x] **A10.4 Coalesced pointer events** (M)
+
+## Part B — Known gaps, in suggested order
+
+- [ ] **B1 Revoke a board invite** (M) — P1. Board links stay valid until they expire (up to 30 days). Workspaces can already revoke theirs. Needs an invite id on the board, like `Workspace.inviteId`.
+- [ ] **B2 Accounts** (L) — P1. Ownership lives in one browser. Clearing its storage loses access to every board that is not in a workspace.
+- [ ] **B3 Store elements separately** (L) — P2. Every save rewrites the whole board document, and a board stops at 16 MB.
+- [ ] **B4 More than one API instance** (M) — P2. Live state is in the memory of one process. Needs the Socket.IO Redis adapter.
+- [ ] **B5 Clean up unused images** (S) — P2. Images of deleted boards and elements stay in storage.
+- [ ] **B6 Smaller Docker images** (S) — P2. They contain all development dependencies and run as root.
+- [ ] **B7 Shape clean-up button** (S) — P2. `POST /board/clean` works, but nothing in the app calls it.

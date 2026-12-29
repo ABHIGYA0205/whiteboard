@@ -32,16 +32,35 @@ graph TD
 - **Board management**: Owners can rename or delete boards. A renamed board updates for collaborators live.
 - **JSON snapshots**: Export a board and restore the snapshot from the home page or the board menu. Import creates a separate board. Image links in a snapshot depend on their original storage.
 
-- **Infinite Canvas**: HTML5 canvas with smooth pan, zoom, pinch-to-zoom, and two-finger mobile touch gestures.
-- **Complete Tool Suite**: Pencil, rectangle, circle, line, arrow, multi-line text with dynamic font scaling, image upload, and eraser.
+- **Infinite Canvas**: Scroll or hold Space and drag to move, Ctrl/Cmd + scroll or pinch to zoom, and two-finger touch gestures. Only elements in view are drawn, so large boards stay smooth.
+- **Complete Tool Suite**: Pencil, rectangle, diamond, ellipse, line, arrow, multi-line text, sticky notes, images, laser pointer and eraser, with solid, dashed or hand-drawn outlines.
+- **Clipboard**: Cut, copy and paste elements within a board, between boards and between tabs. Paste an image or plain text from any other app.
+- **Exports**: PNG at double resolution and SVG, both matching the canvas in the current theme.
 - **Real-Time Collaboration**: Live cursors with server-assigned identities, presence avatars, and **Follow User** mode.
 - **Collaborative Undo & Redo**: Broadcasted state transitions keeping all tabs and users in sync.
 - **Optimistic Concurrency & Versioning**: Version-controlled saves preventing last-write-wins data loss with 409 conflict detection.
 - **Element-Level Operations**: Op-based sync (`POST /board/:id/ops`) avoiding costly whole-document rewrites.
 - **Data Integrity**: Strict Mongoose validation, schema support for text, images, custom fills, and font sizes.
 - **Smart Image Storage**: Automatic extraction of base64 payloads to static URLs (`/uploads/`), saving database size and bandwidth.
-- **AI Sketch Enhancement**: Asynchronous job queue, in-memory caching, rate limiting, and prompt enrichment.
+- **AI Sketch Enhancement**: Asynchronous job queue, rate limiting, and prompt enrichment.
 - **Theme Awareness**: Dynamic light/dark theme system with synchronized canvas background and PNG export.
+
+---
+
+## Keyboard Shortcuts
+
+Press **?** on a board for the full list. The most useful ones:
+
+| Keys | Action |
+|---|---|
+| `V` `H` `P` `R` `D` `O` `L` `A` `T` `N` `I` `E` `K` | Select, hand, pencil, rectangle, diamond, ellipse, line, arrow, text, note, image, eraser, laser |
+| `Cmd/Ctrl` + `C` / `X` / `V` / `D` | Copy, cut, paste, duplicate |
+| Arrow keys, with `Shift` for 10 | Move the selection |
+| `Space` + drag, or scroll | Move the board |
+| `Cmd/Ctrl` + scroll, `+`, `-` | Zoom |
+| `0`, `Shift` + `1` | Reset the view, fit the board to the screen |
+| `Cmd/Ctrl` + `Shift` + `E` | Export PNG |
+| `X` | Clear the board, with an undo prompt |
 
 ---
 
@@ -96,7 +115,7 @@ The web client batches pointer previews by animation frame and sends only local 
 | `POST /board/:id/ops` | POST | Applies element-level operations (`add`, `update`, `delete`) |
 | `POST /board/upload` | POST | Persists image and returns static `/uploads/...` URL |
 | `POST /board/clean` | POST | Heuristic shape recognition (turns rough sketches into geometry) |
-| `POST /ai/enhance` | POST | Queues AI sketch enhancement (returns cached URL or `jobId`) |
+| `POST /ai/enhance` | POST | Queues AI sketch enhancement and returns a `jobId` |
 | `GET /ai/job/:id` | GET | Polls status & progress for queued AI generation |
 | `GET /health` | GET | Liveness probe |
 | `GET /health/ready` | GET | Readiness probe (verifies MongoDB ping) |
@@ -179,7 +198,8 @@ npm install
 # Run cross-platform concurrent dev server
 npm run dev
 
-# Run typechecks
+# Run lint and typechecks
+npm run lint
 npm run typecheck
 
 # Run test suites
@@ -194,6 +214,14 @@ npm run build
 With the local client and MongoDB-backed API running, use `node tests/workspace.e2e.mjs` to verify creation, sharing, renaming, downloads, and JSON restore.
 
 With the development client and an isolated MongoDB-backed API running, use `node tests/multi-editor.e2e.mjs` to exercise concurrent browser editing, persistence, reconnect, and share roles. Set `BASE_URL` and `API_URL` if using different ports.
+
+With the local client and API running, `node tests/canvas-input.e2e.mjs` checks shortcuts, the clipboard, images, strokes, zoom and exports in a real browser.
+
+### Going to production
+
+If the API runs behind a reverse proxy or on a platform such as Render, Fly or Railway, set `TRUST_PROXY` to the number of proxies in front of it, usually `1`. Without it, all visitors share one address and therefore one rate limit. Keep it at `0` when there is no proxy.
+
+On `SIGTERM` the API finishes the saves it has accepted before it exits. A board is one MongoDB document of at most 16 MB. When a board is full, the API answers `413` with the code `BOARD_TOO_LARGE`, and deleting content makes room again.
 
 For a production server, set `NODE_ENV=production`, a stable random `BOARD_SECRET`, `MONGO_URI`, and the deployed web origins in `CLIENT_ORIGIN` (comma-separated, with the public invite-link origin first). Check `/health/ready` for MongoDB readiness. All running API servers require MongoDB. During startup the client waits for readiness before creating a board. During outages the API returns a storage error so clients can retry unsaved edits. Only isolated unit tests use in-memory boards.
 
