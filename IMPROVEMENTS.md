@@ -127,7 +127,8 @@ Effort: S < ½ day · M 1–3 days · L 1 week+
 ## Part B — Known gaps, in suggested order
 
 - [ ] **B1 Revoke a board invite** (M) — P1. Board links stay valid until they expire (up to 30 days). Workspaces can already revoke theirs. Needs an invite id on the board, like `Workspace.inviteId`.
-- [ ] **B2 Accounts** (L) — P1. Ownership lives in one browser. Clearing its storage loses access to every board that is not in a workspace.
+- [x] **B2 Accounts** (L)  
+  Optional sign-in with Google. Guests are unchanged. Workspace owner links are not part of the account yet.
 - [ ] **B3 Store elements separately** (L) — P2. Every save rewrites the whole board document, and a board stops at 16 MB.
 - [ ] **B4 More than one API instance** (M) — P2. Live state is in the memory of one process. Needs the Socket.IO Redis adapter.
 - [ ] **B5 Clean up unused images** (S) — P2. Images of deleted boards and elements stay in storage.

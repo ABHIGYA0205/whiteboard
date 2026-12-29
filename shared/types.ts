@@ -75,6 +75,8 @@ export type BoardDocument = {
   ownerId?: string;
   ownerToken?: string;
   claimable?: boolean;
+  /** Set on creation when a session was sent: whether the board was saved to that account. */
+  inAccount?: boolean;
   shareToken?: string;
   backgroundColor?: string;
   /** Ids of elements that were explicitly deleted (tombstones). */

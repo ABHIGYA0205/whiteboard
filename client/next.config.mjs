@@ -11,8 +11,9 @@ const nextConfig = {
         source: "/:path*",
         headers: [
           { key: "X-Content-Type-Options", value: "nosniff" },
-          // Invite links carry an access token, so no address may leak to another site.
-          { key: "Referrer-Policy", value: "no-referrer" },
+          // Invite links carry an access token, so other sites only learn the origin and never the address.
+          // Google sign-in needs the origin.
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           // Another site must not be able to frame a board and trick its owner into clicking.
           { key: "Content-Security-Policy", value: "frame-ancestors 'self'; base-uri 'self'; object-src 'none'" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" }

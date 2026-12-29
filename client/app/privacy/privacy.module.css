@@ -1,0 +1,5 @@
+.page { max-width: 68ch; min-height: 100dvh; margin-inline: auto; padding: 40px 20px 80px; color: var(--fg); font-size: 17px; line-height: 1.62; }
+.page h1 { margin: 34px 0 14px; font-size: clamp(36px, 6vw, 52px); line-height: 1; letter-spacing: -0.05em; }
+.page h2 { margin: 34px 0 6px; font-size: 21px; letter-spacing: -0.02em; }
+.page p { margin: 0 0 12px; }
+.page a { color: inherit; text-underline-offset: 3px; }

@@ -93,3 +93,29 @@ function decodeToken(token: string | null | undefined): BoardTokenPayload | null
   }
   return null;
 }
+
+/** Boards for which this browser holds a valid owner token. */
+export function listOwnedBoards(): { id: string; token: string }[] {
+  const prefix = "canvasflow:token:";
+  try {
+    return Object.keys(localStorage).filter((key) => key.startsWith(prefix)).flatMap((key) => {
+      const token = localStorage.getItem(key);
+      const payload = decodeToken(token);
+      const id = key.slice(prefix.length);
+      return token && payload?.role === "owner" && payload.boardId === id && payload.exp > Date.now() / 1000 ? [{ id, token }] : [];
+    });
+  } catch {
+    return [];
+  }
+}
+
+/** Removes every token of a board from this browser. */
+export function forgetToken(boardId: string): void {
+  tabTokens.delete(boardId);
+  try {
+    sessionStorage.removeItem(`canvasflow:token:${boardId}`);
+    localStorage.removeItem(`canvasflow:token:${boardId}`);
+  } catch {
+    // Browser storage may be unavailable.
+  }
+}

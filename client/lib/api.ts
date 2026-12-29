@@ -1,5 +1,6 @@
 import type { BoardDocument, BoardOp, WhiteboardElement } from "@shared/types";
 import { getToken, setToken, clearToken } from "./boardAuth";
+import { getAccountSession } from "./accountSession";
 
 export const getApiUrl = () => {
   const envUrl = process.env.NEXT_PUBLIC_API_URL;
@@ -111,7 +112,8 @@ export async function createBoard(
 ): Promise<BoardDocument> {
   await waitForStorage(signal ?? AbortSignal.timeout(75_000));
   const board = await request<BoardDocument>("/board", {
-    method: "POST", signal, body: initial ? JSON.stringify(initial) : undefined
+    method: "POST", signal, body: initial ? JSON.stringify(initial) : undefined,
+    headers: getAccountSession() ? { "X-Account-Session": getAccountSession()! } : undefined
   });
   if (board.id && board.ownerToken) setToken(board.id, board.ownerToken);
   return board;

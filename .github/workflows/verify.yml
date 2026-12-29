@@ -26,6 +26,10 @@ jobs:
       MONGO_URI: mongodb://127.0.0.1:27017/canvasflow_ci
       CLIENT_ORIGIN: http://localhost:3000,http://127.0.0.1:3001
       NEXT_TELEMETRY_DISABLED: 1
+      # Signs in with a local key instead of Google.
+      GOOGLE_CLIENT_ID: canvasflow-ci
+      NEXT_PUBLIC_GOOGLE_CLIENT_ID: canvasflow-ci
+      GOOGLE_CERTS_URL: http://127.0.0.1:4999/certs
     steps:
       - uses: actions/checkout@v6
         with:
@@ -83,6 +87,7 @@ jobs:
           restart_api
           node tests/canvas-input.e2e.mjs
           node tests/home-motion.e2e.mjs
+          node tests/accounts.e2e.mjs
           restart_api
           BASE_URL=http://127.0.0.1:3001 node tests/multi-editor.e2e.mjs
           node tests/responsive.check.mjs

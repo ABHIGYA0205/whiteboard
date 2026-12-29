@@ -78,6 +78,12 @@ function validateEnv() {
     port,
     trustProxy,
     mongoUri,
+    /** Turns on sign-in. The same value goes to the web client as NEXT_PUBLIC_GOOGLE_CLIENT_ID. */
+    get googleClientId(): string { return process.env.GOOGLE_CLIENT_ID?.trim() || ""; },
+    /** Lets the tests sign in without Google. Never read in production. */
+    get googleCertsUrl(): string {
+      return process.env.NODE_ENV === "test" ? process.env.GOOGLE_CERTS_URL?.trim() || "" : "";
+    },
     get hfToken() { return process.env.HF_TOKEN?.trim() || ""; },
     get pollinationsApiKey(): string {
       return process.env.POLLINATIONS_API_KEY?.trim() || "";

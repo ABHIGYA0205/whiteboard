@@ -10,6 +10,7 @@ import { BoardExtras } from "@/components/Home/BoardExtras";
 import { BoardStory } from "@/components/Home/BoardStory";
 import { HeroBoard } from "@/components/Home/HeroBoard";
 import { useScrollProgress } from "@/hooks/useScrollProgress";
+import { AccountButton } from "@/components/Common/AccountDialog";
 import { BoardLoadingScreen } from "@/components/Common/BoardLoadingScreen";
 import { CanvasFlowLogo } from "@/components/Common/CanvasFlowLogo";
 import { createBoard } from "@/lib/api";
@@ -17,6 +18,7 @@ import { readBoardSnapshot } from "@/lib/boardSnapshot";
 import { readRecentBoards, removeRecentBoard, rememberRecentBoard, type RecentBoard } from "@/lib/recentBoards";
 import { BOARD_TEMPLATES } from "@/lib/templates";
 import { DEFAULT_BOARD_TITLE, type WhiteboardElement } from "@shared/types";
+import { GOOGLE_CLIENT_ID, unsavedBoards, useAccountStore } from "@/store/accountStore";
 import { useBoardStore } from "@/store/boardStore";
 import styles from "./home.module.css";
 
@@ -49,6 +51,18 @@ export default function HomePage() {
   const fileInput = useRef<HTMLInputElement>(null);
   const fileButton = useRef<HTMLButtonElement>(null);
   const isOpening = isCreating || isNavigating;
+  const account = useAccountStore((state) => state.account);
+  const accountBoards = useAccountStore((state) => state.boards);
+  const openAccount = useAccountStore((state) => state.setOpen);
+  const [showsAll, setShowsAll] = useState(false);
+  // Signed in: the account's boards, then what is only on this browser.
+  const inAccount = new Set(accountBoards.map(({ id }) => id));
+  const boards = [
+    ...accountBoards.map(({ id, title }) => ({ id, title: title || DEFAULT_BOARD_TITLE })),
+    ...recent.filter(({ id }) => !inAccount.has(id))
+  ];
+  const visibleBoards = showsAll ? boards : boards.slice(0, 10);
+  const unsaved = account ? unsavedBoards(accountBoards).length : 0;
 
   const templates = useRef<HTMLDivElement>(null);
   // The template previews are put together between the bottom and the middle of the screen.
@@ -149,6 +163,7 @@ export default function HomePage() {
               onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
               {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
             </button>
+            <AccountButton className={styles.accountButton} />
           </div>
         </header>
 
@@ -193,7 +208,7 @@ export default function HomePage() {
           <div className={styles.boardGrid}>
             <section id="recent" className={styles.panel} aria-labelledby="recent-title" tabIndex={-1}>
               <div className={styles.sectionHeader}>
-                <h2 id="recent-title">Recent boards</h2>
+                <h2 id="recent-title">{account ? "Your boards" : "Recent boards"}</h2>
                 <button ref={fileButton} type="button" className={styles.secondary} disabled={isOpening}
                   onClick={() => fileInput.current?.click()}>
                   <FileUp size={17} /> Import JSON
@@ -205,9 +220,9 @@ export default function HomePage() {
                     if (file) void openNewBoard(fileButton.current, undefined, file);
                   }} />
               </div>
-              {recent.length ? (
+              {boards.length ? (
                 <ul className={styles.recentList}>
-                  {recent.map((board) => {
+                  {visibleBoards.map((board) => {
                     const path = `/board/${encodeURIComponent(board.id)}`;
                     return (
                       <li key={board.id} className={styles.recentItem}>
@@ -223,8 +238,8 @@ export default function HomePage() {
                           <span className={styles.recentTitle}>{board.title}</span>
                           <ArrowUpRight className={styles.recentArrow} size={16} />
                         </Link>
-                        <button className={styles.removeButton} type="button" onClick={() => setRecent(removeRecentBoard(board.id))}
-                          aria-label={`Remove ${board.title} from recent boards`} title="Remove from recent boards"><X size={17} /></button>
+                        {!inAccount.has(board.id) && <button className={styles.removeButton} type="button" onClick={() => setRecent(removeRecentBoard(board.id))}
+                          aria-label={`Remove ${board.title} from recent boards`} title="Remove from recent boards"><X size={17} /></button>}
                       </li>
                     );
                   })}
@@ -234,6 +249,17 @@ export default function HomePage() {
                   <span className={styles.recentIcon}><Clock3 size={19} /></span>
                   <div><strong>No recent boards yet</strong><p>Boards you open appear here on this browser.</p></div>
                 </div>
+              )}
+              {boards.length > visibleBoards.length && (
+                <button type="button" className={styles.textButton} onClick={() => setShowsAll(true)}>Show all {boards.length} boards</button>
+              )}
+              {GOOGLE_CLIENT_ID && !account && boards.length > 0 && (
+                <p className={styles.accountHint}>These are only on this browser.{" "}
+                  <button type="button" onClick={() => openAccount(true)}>Sign in to open them anywhere</button></p>
+              )}
+              {unsaved > 0 && (
+                <p className={styles.accountHint}>{unsaved === 1 ? "1 board is" : `${unsaved} boards are`} only on this browser.{" "}
+                  <button type="button" onClick={() => openAccount(true)}>Save to your account</button></p>
               )}
             </section>
 
@@ -261,6 +287,8 @@ export default function HomePage() {
           } />
 
           <BoardExtras />
+
+          <footer className={styles.footer}><span>No account needed.</span> <Link href="/privacy">Privacy</Link></footer>
         </div>
       </div>
       {isOpening && <BoardLoadingScreen />}
