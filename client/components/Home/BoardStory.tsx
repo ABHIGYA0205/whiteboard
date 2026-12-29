@@ -71,13 +71,13 @@ function LiveBoard() {
       <Ink d="M226 412 C238 407 246 407 258 411 M248 402 L259 411 L248 420" from={0.66} to={0.69} />
       <Ink d="M457 412 C469 407 477 407 489 411 M479 402 L490 411 L479 420" from={0.7} to={0.73} />
 
-      <Note className={styles.noteOne} color="#bfdbfe" lines={["Rewrite the", "signup page"]} tickFrom={0.81}>
+      <Note className={styles.noteOne} color="#8fdcff" lines={["Rewrite the", "signup page"]} tickFrom={0.81}>
         <Pointer name="Maya" className={styles.maya} />
       </Note>
-      <Note className={styles.noteTwo} color="#fbcfe8" lines={["Test it with", "5 customers"]} tickFrom={0.855}>
+      <Note className={styles.noteTwo} color="#ff9fc6" lines={["Test it with", "5 customers"]} tickFrom={0.855}>
         <Pointer name="Arjun" className={styles.arjun} />
       </Note>
-      <Note className={styles.noteThree} color="#fef08a" lines={["Ship it", "on Friday"]} tickFrom={0.9} />
+      <Note className={styles.noteThree} color="#ffe14d" lines={["Ship it", "on Friday"]} tickFrom={0.9} />
       <g className={styles.recap}>
         <rect className={styles.recapPaper} x="352" y="50" width="326" height="212" rx="12" />
         <text className={styles.recapTitle} x="376" y="90">Launch plan</text>

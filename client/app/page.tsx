@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import {
   ArrowRight, ArrowUpRight, Clock3, FileUp, GitFork, LayoutGrid, Link2, Moon, Plus, StickyNote, Sun, Workflow, X
 } from "lucide-react";
+import { BoardExtras } from "@/components/Home/BoardExtras";
 import { BoardStory } from "@/components/Home/BoardStory";
+import { HeroBoard } from "@/components/Home/HeroBoard";
 import { useScrollProgress } from "@/hooks/useScrollProgress";
 import { BoardLoadingScreen } from "@/components/Common/BoardLoadingScreen";
 import { CanvasFlowLogo } from "@/components/Common/CanvasFlowLogo";
@@ -15,7 +16,7 @@ import { createBoard } from "@/lib/api";
 import { readBoardSnapshot } from "@/lib/boardSnapshot";
 import { readRecentBoards, removeRecentBoard, rememberRecentBoard, type RecentBoard } from "@/lib/recentBoards";
 import { BOARD_TEMPLATES } from "@/lib/templates";
-import { DEFAULT_BOARD_TITLE } from "@shared/types";
+import { DEFAULT_BOARD_TITLE, type WhiteboardElement } from "@shared/types";
 import { useBoardStore } from "@/store/boardStore";
 import styles from "./home.module.css";
 
@@ -49,10 +50,7 @@ export default function HomePage() {
   const fileButton = useRef<HTMLButtonElement>(null);
   const isOpening = isCreating || isNavigating;
 
-  const hero = useRef<HTMLElement>(null);
   const templates = useRef<HTMLDivElement>(null);
-  // The picture falls behind while the hero leaves the screen.
-  useScrollProgress(hero, (rect) => (69 - rect.top) / rect.height);
   // The template previews are put together between the bottom and the middle of the screen.
   useScrollProgress(templates, (rect, height) => (height * 0.98 - rect.top) / (height * 0.42));
 
@@ -73,7 +71,7 @@ export default function HomePage() {
     if (error && !isOpening) createTrigger.current?.focus();
   }, [error, isOpening]);
 
-  async function openNewBoard(trigger: HTMLElement | null, starter?: (typeof starters)[number], file?: File) {
+  async function openNewBoard(trigger: HTMLElement | null, starter?: (typeof starters)[number], file?: File, drawing?: WhiteboardElement[]) {
     if (createRequest.current || isNavigating) return;
     const request = new AbortController();
     createRequest.current = request;
@@ -86,6 +84,7 @@ export default function HomePage() {
       const template = starter && BOARD_TEMPLATES.find(({ id }) => id === starter.id);
       const initial = file ? await readBoardSnapshot(file) : template && starter
         ? { title: starter.name, elements: template.generate(120, 130) }
+        : drawing ? { title: "My first sketch", elements: drawing }
         : undefined;
       const board = await createBoard(request.signal, initial);
       if (!request.signal.aborted) {
@@ -153,27 +152,22 @@ export default function HomePage() {
           </div>
         </header>
 
-        <div className={styles.container}>
-          <section ref={hero} className={styles.intro} aria-labelledby="home-title">
-            <div className={styles.heroArt} aria-hidden="true">
-              <Image src="/workspace-ribbon.webp" alt="" fill unoptimized preload sizes="(max-width: 740px) 100vw, 65vw" />
-            </div>
-            <div className={styles.heroCopy}>
-              <h1 id="home-title">Where ideas<br /><em>take shape.
-                <svg className={styles.underline} viewBox="0 0 300 18" preserveAspectRatio="none" aria-hidden="true">
-                  <path pathLength={1} d="M4 11 C60 4 118 5 170 8 C214 10 258 8 296 5 C240 9 180 12 132 15" />
-                </svg></em></h1>
-              <p>Sketch, plan, and think together on a shared whiteboard.</p>
-              <div className={styles.heroActions}>
-                <button id="hero-create-board-btn" type="button" className={styles.primary} disabled={isOpening}
-                  onClick={(event) => void openNewBoard(event.currentTarget)}>
-                  <Plus size={18} /> Create New Board
-                </button>
-                <a className={styles.heroLink} href="#how-it-works">See how it works</a>
-              </div>
-            </div>
-          </section>
+        <HeroBoard isBusy={isOpening} onOpen={(trigger, drawing) => void openNewBoard(trigger, undefined, undefined, drawing)}>
+          <h1 id="home-title" className={styles.headline}>Where ideas<br /><em>take shape.
+            <svg className={styles.underline} viewBox="0 0 300 18" preserveAspectRatio="none" aria-hidden="true">
+              <path pathLength={1} d="M4 11 C60 4 118 5 170 8 C214 10 258 8 296 5 C240 9 180 12 132 15" />
+            </svg></em></h1>
+          <p className={styles.lead}>Sketch, plan, and think together on a shared whiteboard.</p>
+          <div className={styles.heroActions}>
+            <button id="hero-create-board-btn" type="button" className={styles.primary} disabled={isOpening}
+              onClick={(event) => void openNewBoard(event.currentTarget)}>
+              <Plus size={19} /> Create New Board
+            </button>
+            <a className={styles.heroLink} href="#how-it-works">See how it works</a>
+          </div>
+        </HeroBoard>
 
+        <div className={styles.container}>
           {error && <p className={styles.notice} role="alert">{error}</p>}
 
           <section id="templates" className={styles.templates} aria-labelledby="templates-title" tabIndex={-1}>
@@ -265,6 +259,8 @@ export default function HomePage() {
               <Plus size={18} /> Start your own board
             </button>
           } />
+
+          <BoardExtras />
         </div>
       </div>
       {isOpening && <BoardLoadingScreen />}
