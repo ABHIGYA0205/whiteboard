@@ -35,6 +35,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
       - run: npm test
       - run: npm run test:collab
       - run: npm run build
@@ -78,6 +80,8 @@ jobs:
           node tests/workspace-responsive.e2e.mjs
           node tests/ai-image.e2e.mjs
           node tests/canvas-editing.e2e.mjs
+          restart_api
+          node tests/canvas-input.e2e.mjs
           restart_api
           BASE_URL=http://127.0.0.1:3001 node tests/multi-editor.e2e.mjs
           node tests/responsive.check.mjs
