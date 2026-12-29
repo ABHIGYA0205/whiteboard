@@ -132,6 +132,41 @@
   letter-spacing: -0.075em;
 }
 
+.intro h1 em { position: relative; }
+
+.underline {
+  position: absolute;
+  left: 1%;
+  bottom: -0.13em;
+  width: 98%;
+  height: 0.17em;
+  overflow: visible;
+  fill: none;
+  stroke: #ff8a63;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.underline path { vector-effect: non-scaling-stroke; }
+
+.heroActions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 22px; }
+
+.heroLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+  border-radius: 8px;
+  color: #e6dcfb;
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-decoration-color: #e6dcfb66;
+  text-underline-offset: 5px;
+}
+
+.heroLink:hover { text-decoration-color: currentColor; }
+
 .intro p {
   max-width: 290px;
   margin: 23px 0;
@@ -143,8 +178,26 @@
 @media (prefers-reduced-motion: no-preference) {
   .heroArt img { animation: reveal-art 1s ease-out both; }
   .heroCopy { animation: reveal-title 560ms ease-out both; }
+  .underline path { stroke-dasharray: 1 1.1; animation: underline 700ms 620ms cubic-bezier(.5, 0, .2, 1) both; }
+
+  /* --p is the scroll progress, see useScrollProgress. */
+  .heroArt { translate: 0 calc(var(--p, 0) * 84px); scale: calc(1 + var(--p, 0) * 0.09); }
+
+  .templatePreview > span {
+    --away: calc(1 - var(--p, 1));
+    translate: calc(var(--away) * var(--dx)) calc(var(--away) * var(--dy));
+    rotate: calc(var(--away) * var(--turn));
+  }
+  .templatePreview > :nth-child(1) { --dx: -34px; --dy: 30px; --turn: -24deg; }
+  .templatePreview > :nth-child(2) { --dx: 22px; --dy: -46px; --turn: 18deg; }
+  .templatePreview > :nth-child(3) { --dx: 40px; --dy: 38px; --turn: 30deg; }
+  .templatePreview > :nth-child(4) { --dx: -48px; --dy: -34px; --turn: 20deg; }
+  .templatePreview > :nth-child(5) { --dx: 16px; --dy: 50px; --turn: -28deg; }
+  .templatePreview > :nth-child(6) { --dx: 46px; --dy: -26px; --turn: 14deg; }
+  .templatePreview[data-preview="mindmap"] > :last-child { opacity: var(--p, 1); translate: none; rotate: none; }
 }
 
+@keyframes underline { from { stroke-dashoffset: 1.05; } to { stroke-dashoffset: 0; } }
 @keyframes reveal-art { from { opacity: .45; transform: scale(1.035); } to { opacity: 1; transform: scale(1); } }
 @keyframes reveal-title { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
@@ -172,6 +225,8 @@
 }
 
 .primary:hover { background: #faf1ff; }
+.storyAction { background: #6d4ae0; color: #fff; }
+.storyAction:hover { background: #5b39cb; }
 .secondary { background: var(--card-bg); }
 .secondary:hover { background: var(--hover-bg); }
 

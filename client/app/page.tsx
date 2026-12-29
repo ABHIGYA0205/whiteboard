@@ -7,6 +7,8 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import {
   ArrowRight, ArrowUpRight, Clock3, FileUp, GitFork, LayoutGrid, Link2, Moon, Plus, StickyNote, Sun, Workflow, X
 } from "lucide-react";
+import { BoardStory } from "@/components/Home/BoardStory";
+import { useScrollProgress } from "@/hooks/useScrollProgress";
 import { BoardLoadingScreen } from "@/components/Common/BoardLoadingScreen";
 import { CanvasFlowLogo } from "@/components/Common/CanvasFlowLogo";
 import { createBoard } from "@/lib/api";
@@ -46,6 +48,13 @@ export default function HomePage() {
   const fileInput = useRef<HTMLInputElement>(null);
   const fileButton = useRef<HTMLButtonElement>(null);
   const isOpening = isCreating || isNavigating;
+
+  const hero = useRef<HTMLElement>(null);
+  const templates = useRef<HTMLDivElement>(null);
+  // The picture falls behind while the hero leaves the screen.
+  useScrollProgress(hero, (rect) => (69 - rect.top) / rect.height);
+  // The template previews are put together between the bottom and the middle of the screen.
+  useScrollProgress(templates, (rect, height) => (height * 0.98 - rect.top) / (height * 0.42));
 
   useEffect(() => {
     const refresh = () => setRecent(readRecentBoards());
@@ -145,17 +154,23 @@ export default function HomePage() {
         </header>
 
         <div className={styles.container}>
-          <section className={styles.intro} aria-labelledby="home-title">
+          <section ref={hero} className={styles.intro} aria-labelledby="home-title">
             <div className={styles.heroArt} aria-hidden="true">
               <Image src="/workspace-ribbon.webp" alt="" fill unoptimized preload sizes="(max-width: 740px) 100vw, 65vw" />
             </div>
             <div className={styles.heroCopy}>
-              <h1 id="home-title">Where ideas<br /><em>take shape.</em></h1>
+              <h1 id="home-title">Where ideas<br /><em>take shape.
+                <svg className={styles.underline} viewBox="0 0 300 18" preserveAspectRatio="none" aria-hidden="true">
+                  <path pathLength={1} d="M4 11 C60 4 118 5 170 8 C214 10 258 8 296 5 C240 9 180 12 132 15" />
+                </svg></em></h1>
               <p>Sketch, plan, and think together on a shared whiteboard.</p>
-              <button id="hero-create-board-btn" type="button" className={styles.primary} disabled={isOpening}
-                onClick={(event) => void openNewBoard(event.currentTarget)}>
-                <Plus size={18} /> Create New Board
-              </button>
+              <div className={styles.heroActions}>
+                <button id="hero-create-board-btn" type="button" className={styles.primary} disabled={isOpening}
+                  onClick={(event) => void openNewBoard(event.currentTarget)}>
+                  <Plus size={18} /> Create New Board
+                </button>
+                <a className={styles.heroLink} href="#how-it-works">See how it works</a>
+              </div>
             </div>
           </section>
 
@@ -165,7 +180,7 @@ export default function HomePage() {
             <div className={styles.sectionHeader}>
               <h2 id="templates-title">Start with a template</h2>
             </div>
-            <div className={styles.templateGrid}>
+            <div ref={templates} className={styles.templateGrid}>
               {starters.map((starter) => (
                 <button className={styles.template} key={starter.id} disabled={isOpening}
                   onClick={(event) => void openNewBoard(event.currentTarget, starter)}>
@@ -243,6 +258,13 @@ export default function HomePage() {
               </form>
             </section>
           </div>
+
+          <BoardStory action={
+            <button type="button" className={`${styles.primary} ${styles.storyAction}`} disabled={isOpening}
+              onClick={(event) => void openNewBoard(event.currentTarget)}>
+              <Plus size={18} /> Start your own board
+            </button>
+          } />
         </div>
       </div>
       {isOpening && <BoardLoadingScreen />}
