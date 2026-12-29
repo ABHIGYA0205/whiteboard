@@ -73,6 +73,8 @@ try {
   );
   assert.ok(Math.abs(gap - 11) < 1);
   await fitOption.click();
+  // The text may already be in range where it was before. Read its place after the board has moved.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await page.waitForFunction(() => window.canvasQa.text.some(({ value, x }) => value === "A clear line" && x > 460 && x < 860));
   const rendered = await page.evaluate(() => window.canvasQa.text.find(({ value }) => value === "A clear line"));
   assert.ok(rendered.x > 460 && rendered.x < 860);
