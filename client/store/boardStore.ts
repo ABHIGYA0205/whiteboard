@@ -328,7 +328,7 @@ export const useBoardStore = create<BoardState>((set, get) => ({
   laserPoints: [],
   theme: "dark",
   isLocked: false,
-  isPropertiesOpen: typeof window !== "undefined" ? window.innerWidth >= 760 : true,
+  isPropertiesOpen: false,
   setIsPropertiesOpen: (isPropertiesOpen) => set({ isPropertiesOpen }),
   togglePropertiesOpen: () => set((state) => ({ isPropertiesOpen: !state.isPropertiesOpen })),
   setIsLocked: (isLocked) => set({ isLocked }),

@@ -2,7 +2,7 @@
 
 import { useState, type CSSProperties, type ReactNode } from "react";
 import {
-  ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronUp, Copy, MoveDown, MoveUp, SlidersHorizontal, Trash2
+  ArrowDownToLine, ArrowUpToLine, ChevronDown, ChevronUp, Copy, MoveDown, MoveUp, SlidersHorizontal, Trash2, X
 } from "lucide-react";
 import { getContrastStrokeColor } from "@/components/Canvas/drawingUtils";
 import { useBoardStore } from "@/store/boardStore";
@@ -90,18 +90,21 @@ function Colors({ label, options, value, square = false, onPick }: {
   );
 }
 
-/** Colors and lines for the tool in hand, or for what is selected. It always sits right next to the toolbar. */
+/**
+ * Colors and lines for the tool in hand, or for what is selected. It sits right next to the toolbar,
+ * and only its own button or key opens it: a selection never does.
+ */
 export function StyleTray({ emitReplace }: { emitReplace: (elements: WhiteboardElement[]) => void }) {
   const [showMore, setShowMore] = useState(false);
   // Only what is shown here. The board itself changes with every point that somebody draws.
   const state = useBoardStore(useShallow(({
     tool, theme, isPropertiesOpen, strokeColor, fillColor, strokeWidth, strokeStyle, fillStyle, roughness, roundness, opacity,
     setStrokeColor, setFill, setStrokeWidth, setStrokeStyle, setFillStyle, setRoughness, setRoundness, setOpacity,
-    duplicateSelected, deleteSelected, bringToFront, bringForward, sendBackward, sendToBack
+    duplicateSelected, deleteSelected, bringToFront, bringForward, sendBackward, sendToBack, setIsPropertiesOpen
   }) => ({
     tool, theme, isPropertiesOpen, strokeColor, fillColor, strokeWidth, strokeStyle, fillStyle, roughness, roundness, opacity,
     setStrokeColor, setFill, setStrokeWidth, setStrokeStyle, setFillStyle, setRoughness, setRoundness, setOpacity,
-    duplicateSelected, deleteSelected, bringToFront, bringForward, sendBackward, sendToBack
+    duplicateSelected, deleteSelected, bringToFront, bringForward, sendBackward, sendToBack, setIsPropertiesOpen
   })));
   const { tool, theme, isPropertiesOpen } = state;
   const isSelecting = tool === "select";
@@ -110,9 +113,10 @@ export function StyleTray({ emitReplace }: { emitReplace: (elements: WhiteboardE
     const ids = selectedElementIds.length ? selectedElementIds : selectedElementId ? [selectedElementId] : [];
     return ids.length ? elements.filter(({ id }) => ids.includes(id)) : [];
   }));
-  if (!isPropertiesOpen || (isSelecting ? selection.length === 0 : !DRAWING_TOOLS.has(tool))) return null;
+  if (!isPropertiesOpen) return null;
 
-  const kinds: string[] = isSelecting ? selection.map(({ type }) => type) : [tool];
+  // With nothing to style, these are the choices for the next shape.
+  const kinds: string[] = selection.length ? selection.map(({ type }) => type) : [DRAWING_TOOLS.has(tool) ? tool : "rectangle"];
   const some = (set: Set<string>) => kinds.some((kind) => set.has(kind));
   const isNote = kinds.every((kind) => kind === "sticky");
   const hasInk = some(LINES) || kinds.includes("text");
@@ -158,27 +162,29 @@ export function StyleTray({ emitReplace }: { emitReplace: (elements: WhiteboardE
             onPick={(color) => apply(() => state.setFill(color))}
             options={isNote ? FILLS : [{ name: "None", color: "transparent" }, ...FILLS]} />
         )}
-        {hasMore && (
-          <div className={styles.end}>
-            {hasLines && (
-              <Group label="Line width">
-                {choice(1, lineWidth, "Thin line", state.setStrokeWidth, <Sample width={1.6} />)}
-                {choice(2, lineWidth, "Medium line", state.setStrokeWidth, <Sample width={3.2} />)}
-                {choice(4, lineWidth, "Thick line", state.setStrokeWidth, <Sample width={6} />)}
-              </Group>
-            )}
-            {selection.length > 0 && (
-              <Group label="Selection">
-                <button type="button" className={styles.option} title="Duplicate (Cmd/Ctrl+D)" aria-label="Duplicate" onClick={act(state.duplicateSelected)}><Copy size={17} /></button>
-                <button type="button" className={`${styles.option} ${styles.delete}`} title="Delete" aria-label="Delete" onClick={act(state.deleteSelected)}><Trash2 size={17} /></button>
-              </Group>
-            )}
+        <div className={styles.end}>
+          {hasLines && (
+            <Group label="Line width">
+              {choice(1, lineWidth, "Thin line", state.setStrokeWidth, <Sample width={1.6} />)}
+              {choice(2, lineWidth, "Medium line", state.setStrokeWidth, <Sample width={3.2} />)}
+              {choice(4, lineWidth, "Thick line", state.setStrokeWidth, <Sample width={6} />)}
+            </Group>
+          )}
+          {selection.length > 0 && (
+            <Group label="Selection">
+              <button type="button" className={styles.option} title="Duplicate (Cmd/Ctrl+D)" aria-label="Duplicate" onClick={act(state.duplicateSelected)}><Copy size={17} /></button>
+              <button type="button" className={`${styles.option} ${styles.delete}`} title="Delete" aria-label="Delete" onClick={act(state.deleteSelected)}><Trash2 size={17} /></button>
+            </Group>
+          )}
+          {hasMore && (
             <button type="button" className={styles.more} aria-expanded={showMore} onClick={() => setShowMore(!showMore)}
               aria-label="More style options">
               <SlidersHorizontal size={16} /> More {showMore ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             </button>
-          </div>
-        )}
+          )}
+          <button type="button" className={`${styles.option} ${styles.close}`} title="Close (S)" aria-label="Close color and style"
+            onClick={() => state.setIsPropertiesOpen(false)}><X size={17} /></button>
+        </div>
       </div>
 
       {showMore && hasMore && (
