@@ -108,6 +108,11 @@ export type BoardDocument = {
   updatedAt?: string;
 };
 
+/** A board on the "My boards" page. Without a role there is no access, and nothing else is known. */
+export type BoardListing = { id: string; role: "owner" | "editor" | "viewer" | null; title?: string; updatedAt?: string };
+export const MAX_LISTED_BOARDS = 500;
+export const MAX_PREVIEWS_PER_REQUEST = 12;
+
 export const DEFAULT_BOARD_TITLE = "Untitled Board";
 export const MAX_BOARD_TITLE_LENGTH = 100;
 

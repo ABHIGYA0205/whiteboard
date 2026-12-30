@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import type { Request, Response } from "express";
+import mongoose from "mongoose";
 import { autoCleanElements } from "../services/ai.service";
 import {
   createBoard,
@@ -23,10 +24,11 @@ import {
   StorageBackendError
 } from "../utils/storage";
 import { findSignedIn } from "../services/account.service";
+import { listBoards, previewBoards, type BoardRequest } from "../services/boardList.service";
 import { signBoardToken, verifyBoardAccess, BoardRole } from "../utils/token";
 import { env } from "../utils/env";
 import type { BoardDocument, BoardOp } from "@shared/types";
-import { MAX_BOARD_TITLE_LENGTH } from "../shared/types";
+import { MAX_BOARD_TITLE_LENGTH, MAX_LISTED_BOARDS, MAX_PREVIEWS_PER_REQUEST } from "../shared/types";
 import { isBoardElement, isElementId } from "../utils/boardPayload";
 import {
   publishBoardClaim, publishBoardDeletion, publishBoardRename, publishBoardUpdate, publishLinkReset
@@ -149,6 +151,57 @@ function isBoardOp(value: unknown): value is BoardOp {
   return (op === "add" || op === "update") && isBoardElement(element);
 }
 
+/** Signing in is optional, so a missing or expired session is not an error. */
+async function readAccount(request: Request) {
+  const session = env.googleClientId ? request.headers["x-account-session"] : undefined;
+  return { session, account: session ? await findSignedIn(session).catch(() => null) : null };
+}
+
+/** Reads the boards that a request asks about, or null when the list is not valid. */
+function readBoardRequests(request: Request, max: number): BoardRequest[] | null {
+  const entries: unknown = request.body?.boards;
+  if (!Array.isArray(entries) || entries.length > max || !entries.every((entry) => isElementId(entry?.id))) return null;
+  return entries.map(({ id, token }) => ({ id, ...(typeof token === "string" && { token }) }));
+}
+
+const boardListController = <T>(max: number, read: (boards: BoardRequest[], account?: string) => Promise<T>) =>
+  async (request: Request, response: Response) => {
+    const boards = readBoardRequests(request, max);
+    if (!boards) {
+      response.status(400).json({ error: `Ask for at most ${max} boards.` });
+      return;
+    }
+    if (mongoose.connection.readyState !== 1) {
+      response.status(503).json({ error: "Storage is starting. Please retry shortly." });
+      return;
+    }
+    try {
+      const { account } = await readAccount(request);
+      response.json(await read(boards, account?.id));
+    } catch (error) {
+      sendUnexpectedError(response, error, "Could not read the boards.");
+    }
+  };
+
+export const listBoardsController = boardListController(MAX_LISTED_BOARDS, listBoards);
+export const previewBoardsController = boardListController(MAX_PREVIEWS_PER_REQUEST, async (boards, account) =>
+  ({ previews: await previewBoards(boards, account) }));
+
+/** Anyone who can see a board can make their own copy of it. */
+export async function copyBoardController(request: Request, response: Response) {
+  try {
+    const auth = await authorizeBoard(request, response, getParamId(request.params.id), ["owner", "editor", "viewer"]);
+    if (!auth.ok) return;
+    const { account } = await readAccount(request);
+    const title = `Copy of ${auth.board.title}`.slice(0, MAX_BOARD_TITLE_LENGTH).trim();
+    const { id, ownerToken } = await createBoard(undefined, undefined, { title, elements: auth.board.elements, account: account?.id });
+    response.status(201).json({ id, title, ownerToken });
+  } catch (error) {
+    if (handleBoardError(response, error)) return;
+    sendUnexpectedError(response, error, "Could not copy the board.");
+  }
+}
+
 export async function createBoardController(request: Request, response: Response) {
   try {
     let legacyOwnerId: string | undefined;
@@ -173,9 +226,8 @@ export async function createBoardController(request: Request, response: Response
       response.status(400).json({ error: "The board file contains invalid or duplicate elements." });
       return;
     }
-    // Signing in is optional. An unknown or expired session creates an ordinary guest board.
-    const session = env.googleClientId ? request.headers["x-account-session"] : undefined;
-    const account = session ? await findSignedIn(session).catch(() => null) : null;
+    // An unknown or expired session creates an ordinary guest board.
+    const { session, account } = await readAccount(request);
     const board = await createBoard(undefined, legacyOwnerId, { title, elements, account: account?.id });
     response.status(201).json(session ? { ...board, inAccount: Boolean(account) } : board);
   } catch (error) {

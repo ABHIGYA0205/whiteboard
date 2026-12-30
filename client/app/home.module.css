@@ -110,11 +110,13 @@
   text-decoration: none;
 }
 
+.header nav a[aria-current],
 .header nav a:hover,
 .themeButton:hover {
   color: var(--fg);
   background: var(--hover-bg);
 }
+.header nav a { white-space: nowrap; }
 
 .themeButton {
   width: 44px;
@@ -139,8 +141,9 @@
 .accountButton span { max-width: 11ch; overflow: hidden; text-overflow: ellipsis; }
 
 .accountHint { margin: 14px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; }
-.accountHint button, .textButton { padding: 0; color: var(--fg); font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
-.textButton { margin-top: 12px; min-height: 40px; }
+.accountHint button { padding: 0; color: var(--fg); font: inherit; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.textLink { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; margin-top: 10px; color: var(--fg); font-size: 14px; font-weight: 620; text-decoration: none; }
+.textLink:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .footer { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 64px; padding-top: 22px; border-top: 1px solid var(--panel-border); color: var(--muted); font-size: 14px; }
 .footer a { color: inherit; text-underline-offset: 3px; }
@@ -595,4 +598,4 @@
   .accountButton span { display: none; }
 }
 /* The templates start right below the hero, so their link is the one to give up. */
-@media (max-width: 370px) { .headerInner:has(.accountButton) nav a:last-child { display: none; } }
+@media (max-width: 440px) { .headerInner:has(.accountButton) nav a[href="#templates"] { display: none; } }

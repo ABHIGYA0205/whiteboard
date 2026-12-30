@@ -29,6 +29,7 @@ graph TD
 ## Features
 
 - **Workspace home**: Create a blank board, choose a starter template, open an invite, or reopen a recent board from this browser.
+- **My boards**: Every board you made or opened, with a live picture of its content, search, sorting, rename, copy and delete. Works without an account.
 - **Board management**: Owners can rename or delete boards. A renamed board updates for collaborators live.
 - **JSON snapshots**: Export a board and restore the snapshot from the home page or the board menu. Import creates a separate board. Image links in a snapshot depend on their original storage.
 

@@ -123,11 +123,42 @@ try {
   assert.equal(await phone.page.locator(".readonly-banner").count(), 0);
   assert.equal(await phone.page.getByRole("textbox", { name: "Board Title" }).first().getAttribute("readonly"), null, "the owner can rename");
 
+  // --- "My boards" on that device: a picture of each board, and the owner's actions without opening one first.
+  await phone.page.evaluate((id) => {
+    for (const store of [localStorage, sessionStorage]) store.removeItem("canvasflow:token:" + id);
+  }, accountBoard);
+  await phone.page.goto(web + "/boards");
+  const cards = phone.page.getByRole("list", { name: "Boards" }).getByRole("listitem");
+  await cards.nth(1).waitFor();
+  assert.equal(await cards.count(), 2);
+  await phone.page.getByText("Nothing on it yet").nth(1).waitFor();
+  const accountCard = cards.filter({ has: phone.page.locator(`a[href="/board/${accountBoard}"]`) });
+  await accountCard.getByRole("button", { name: /^Options for/ }).click();
+  await phone.page.getByRole("menuitem", { name: "Rename" }).click();
+  await phone.page.getByRole("textbox", { name: "Board name" }).fill("Trip plan");
+  await phone.page.getByRole("button", { name: "Save name" }).click();
+  await accountCard.getByText("Trip plan").waitFor();
+  await accountCard.getByRole("button", { name: "Options for Trip plan" }).click();
+  await phone.page.getByRole("menuitem", { name: "Make a copy" }).click();
+  const copyCard = cards.filter({ hasText: "Copy of Trip plan" });
+  await copyCard.waitFor();
+  const inAccount = async () => (await phone.page.evaluate(async (api) =>
+    (await (await fetch(api + "/account", { headers: { Authorization: "Bearer " + localStorage.getItem("canvasflow:session") } })).json()).boards, api));
+  assert.deepEqual((await inAccount()).map(({ title }) => title).sort(), ["Copy of Trip plan", "Trip plan", undefined]);
+  await copyCard.getByRole("button", { name: /^Options for/ }).click();
+  await phone.page.getByRole("menuitem", { name: "Delete" }).click();
+  await phone.page.getByRole("button", { name: "Delete board" }).click();
+  await copyCard.waitFor({ state: "detached" });
+  assert.equal((await inAccount()).length, 2);
+
   // --- Other people cannot open or take the board, whatever link they have.
   const mallory = await signIn("Mallory");
   const ownerToken = await laptop.page.evaluate((id) => localStorage.getItem("canvasflow:token:" + id), guestBoard);
   const { data: { token: editorToken } } = await call(`/board/${guestBoard}/share`, { body: { role: "editor" }, token: ownerToken });
   assert.equal((await call(`/account/boards/${guestBoard}/open`, { session: mallory })).status, 404);
+  const nosy = { body: { boards: [{ id: guestBoard }] }, headers: { "X-Account-Session": mallory } };
+  assert.deepEqual((await call("/board/list", nosy)).data, { boards: [{ id: guestBoard, role: null }], missing: [] });
+  assert.deepEqual((await call("/board/previews", nosy)).data, { previews: {} });
   for (const token of [editorToken, ownerToken]) {
     const { data } = await call("/account/boards", { session: mallory, body: { boards: [{ id: guestBoard, token }] } });
     assert.deepEqual(data.boards, []);

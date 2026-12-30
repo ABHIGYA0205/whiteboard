@@ -4,22 +4,20 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
 import {
-  ArrowRight, ArrowUpRight, Clock3, FileUp, GitFork, LayoutGrid, Link2, Moon, Plus, StickyNote, Sun, Workflow, X
+  ArrowRight, ArrowUpRight, Clock3, FileUp, GitFork, LayoutGrid, Link2, Plus, StickyNote, Workflow, X
 } from "lucide-react";
 import { BoardExtras } from "@/components/Home/BoardExtras";
 import { BoardStory } from "@/components/Home/BoardStory";
 import { HeroBoard } from "@/components/Home/HeroBoard";
+import { SiteHeader } from "@/components/Home/SiteHeader";
 import { useScrollProgress } from "@/hooks/useScrollProgress";
-import { AccountButton } from "@/components/Common/AccountDialog";
 import { BoardLoadingScreen } from "@/components/Common/BoardLoadingScreen";
-import { CanvasFlowLogo } from "@/components/Common/CanvasFlowLogo";
 import { createBoard } from "@/lib/api";
 import { readBoardSnapshot } from "@/lib/boardSnapshot";
 import { readRecentBoards, removeRecentBoard, rememberRecentBoard, type RecentBoard } from "@/lib/recentBoards";
 import { BOARD_TEMPLATES } from "@/lib/templates";
 import { DEFAULT_BOARD_TITLE, type WhiteboardElement } from "@shared/types";
 import { GOOGLE_CLIENT_ID, unsavedBoards, useAccountStore } from "@/store/accountStore";
-import { useBoardStore } from "@/store/boardStore";
 import styles from "./home.module.css";
 
 const starters = [
@@ -39,8 +37,6 @@ function TemplatePreview({ id }: { id: string }) {
 
 export default function HomePage() {
   const router = useRouter();
-  const theme = useBoardStore((state) => state.theme);
-  const setTheme = useBoardStore((state) => state.setTheme);
   const [isNavigating, startTransition] = useTransition();
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,14 +50,13 @@ export default function HomePage() {
   const account = useAccountStore((state) => state.account);
   const accountBoards = useAccountStore((state) => state.boards);
   const openAccount = useAccountStore((state) => state.setOpen);
-  const [showsAll, setShowsAll] = useState(false);
   // Signed in: the account's boards, then what is only on this browser.
   const inAccount = new Set(accountBoards.map(({ id }) => id));
   const boards = [
     ...accountBoards.map(({ id, title }) => ({ id, title: title || DEFAULT_BOARD_TITLE })),
     ...recent.filter(({ id }) => !inAccount.has(id))
   ];
-  const visibleBoards = showsAll ? boards : boards.slice(0, 10);
+  const visibleBoards = boards.slice(0, 8);
   const unsaved = account ? unsavedBoards(accountBoards).length : 0;
 
   const templates = useRef<HTMLDivElement>(null);
@@ -149,23 +144,7 @@ export default function HomePage() {
   return (
     <main className={styles.home} data-workspace-home>
       <div className={styles.page} inert={isOpening}>
-        <header className={styles.header}>
-          <div className={styles.headerInner}>
-            <Link href="/" className={styles.brand}><CanvasFlowLogo size={30} /> Canvas Flow</Link>
-            <nav aria-label="Workspace">
-              <Link href="/teams">Teams</Link>
-              <a href="#recent">Recent</a>
-              <a href="#templates">Templates</a>
-            </nav>
-            <button className={styles.themeButton} type="button"
-              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-              title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
-              {theme === "dark" ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-            <AccountButton className={styles.accountButton} />
-          </div>
-        </header>
+        <SiteHeader page="home" />
 
         <HeroBoard isBusy={isOpening} onOpen={(trigger, drawing) => void openNewBoard(trigger, undefined, undefined, drawing)}>
           <h1 id="home-title" className={styles.headline}>Where ideas<br /><em>take shape.
@@ -250,9 +229,7 @@ export default function HomePage() {
                   <div><strong>No recent boards yet</strong><p>Boards you open appear here on this browser.</p></div>
                 </div>
               )}
-              {boards.length > visibleBoards.length && (
-                <button type="button" className={styles.textButton} onClick={() => setShowsAll(true)}>Show all {boards.length} boards</button>
-              )}
+              {boards.length > 0 && <Link href="/boards" className={styles.textLink}>See all your boards <ArrowRight size={16} /></Link>}
               {GOOGLE_CLIENT_ID && !account && boards.length > 0 && (
                 <p className={styles.accountHint}>These are only on this browser.{" "}
                   <button type="button" onClick={() => openAccount(true)}>Sign in to open them anywhere</button></p>

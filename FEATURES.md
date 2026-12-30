@@ -76,7 +76,7 @@ You already have the model plumbing; these are the ones that make it feel intell
 
 | # | Feature | Notes | Impact | Effort | Status |
 |---|---|---|---|---|---|
-| F4.1 | **"My boards" dashboard** | Grid of boards with thumbnails, rename, duplicate, delete, search | ★★★★★ | M | Backlog |
+| F4.1 | **"My boards" dashboard** | Grid of boards with thumbnails, rename, duplicate, delete, search | ★★★★★ | M | Done |
 | F4.2 | **Auth** | Magic-link / Google; guest cookie first, real accounts after | ★★★★★ | M | **Done** (Google, optional) |
 | F4.3 | **Templates gallery** | Flowchart, retro, kanban, mind map → editable seed structures | ★★★★★ | M | **Done** |
 | F4.4 | **Landing page → product loop** | Public template pages + OG images for share links | ★★★ | S | Backlog |

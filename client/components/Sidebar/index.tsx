@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import {
-  CheckCircle2, CloudOff, Download, Eraser, FolderOpen, House, Keyboard, ListChecks, Loader2, Menu, MessageCircle, Moon, Scan,
+  CheckCircle2, CloudOff, Download, Eraser, FolderOpen, LayoutGrid, Keyboard, ListChecks, Loader2, Menu, MessageCircle, Moon, Scan,
   Search, Sun, Timer, Trash2, X
 } from "lucide-react";
 import { useBoardStore } from "@/store/boardStore";
@@ -250,8 +250,8 @@ export function Sidebar({ boardId, boardTitle, mobileTitleEditor, saveStatus, is
 
           <div className="menu-section">
             <div onClick={() => setIsOpen(false)}><AccountButton className="menu-item" /></div>
-            <button type="button" className="menu-item" onClick={() => window.location.assign("/")} aria-label="Go to homepage">
-              <House size={17} /> All boards
+            <button type="button" className="menu-item" onClick={() => window.location.assign("/boards")}>
+              <LayoutGrid size={17} /> My boards
             </button>
           </div>
 
