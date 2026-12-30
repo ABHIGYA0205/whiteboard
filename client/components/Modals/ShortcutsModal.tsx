@@ -17,7 +17,7 @@ const SECTIONS: { title: string; items: [label: string, ...keys: string[]][] }[]
     items: [
       ["Undo", "Mod", "Z"], ["Redo", "Mod", "Shift", "Z"], ["Copy", "Mod", "C"], ["Cut", "Mod", "X"],
       ["Paste elements, text or an image", "Mod", "V"], ["Duplicate", "Mod", "D"], ["Select all", "Mod", "A"], ["Edit text", "Enter"],
-      ["Move by 1", "Arrows"], ["Move by 10", "Shift", "Arrows"], ["Delete", "Del"], ["Deselect", "Esc"], ["Clear board", "X"]
+      ["Move by 1", "Arrows"], ["Move by 10", "Shift", "Arrows"], ["Move without snapping", "Mod", "Drag"], ["Delete", "Del"], ["Deselect", "Esc"], ["Clear board", "X"]
     ]
   },
   {

@@ -3,6 +3,7 @@
 import {
   canHoldText,
   createElement,
+  drawAlignmentGuides,
   drawElement,
   drawMarqueeBox,
   drawMultiSelectionBox,
@@ -22,6 +23,7 @@ import {
 } from "@/components/Canvas/drawingUtils";
 import { cloneElements, useBoardStore } from "@/store/boardStore";
 import { isOutsideBoard } from "@/lib/boardClipboard";
+import { findGuides, snapBox, snapPoint, type Box, type Guide } from "@/lib/snapping";
 import { applyWheel, MAX_ZOOM, MIN_ZOOM } from "@/lib/viewport";
 import { MAX_ELEMENT_POINTS } from "@shared/validate";
 import type {
@@ -72,20 +74,24 @@ type InteractionState =
       mode: "dragging";
       elementIds: string[];
       origin: Point;
+      /** Where the drag began. */
+      start?: Point;
+      /** How far snapping holds the selection away from the pointer. */
+      pull?: Point;
       hasMoved?: boolean;
       previousElements: WhiteboardElement[];
     }
   | {
       mode: "resizing";
       elementId: string;
-      handle: "top-left" | "top-right" | "bottom-left" | "bottom-right";
+      handle: Corner;
       hasMoved?: boolean;
       previousElements: WhiteboardElement[];
     }
   | {
       mode: "resizing-group";
       elementIds: string[];
-      handle: "top-left" | "top-right" | "bottom-left" | "bottom-right";
+      handle: Corner;
       hasMoved?: boolean;
       initialBounds: { x: number; y: number; width: number; height: number };
       initialElements: WhiteboardElement[];
@@ -107,13 +113,33 @@ type InteractionState =
     };
 
 type PointerSample = Pick<PointerEvent, "clientX" | "clientY">;
-type PointerMove = PointerSample & Pick<PointerEvent, "buttons">;
+type PointerMove = PointerSample & Pick<PointerEvent, "buttons"> & { snaps: boolean };
+type Corner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 
 const GRID_SIZE = 24;
 // Samples closer than this (in screen pixels) add nothing visible to a stroke.
 const MIN_SAMPLE_DISTANCE = 0.75;
 // A shape smaller than this (in screen pixels) comes from a click, not from drawing.
 const MIN_SHAPE_SIZE = 4;
+// How close (in screen pixels) something has to be to snap into line.
+const SNAP_DISTANCE = 6;
+
+const isLine = (element: WhiteboardElement) => element.type === "line" || element.type === "arrow";
+
+/** The shapes on screen that something can line up with. Lines and pen strokes have no useful edges. */
+function snapTargets(elements: WhiteboardElement[], moving: ReadonlySet<string>, area: Box): Box[] {
+  return elements
+    .filter((element) => !moving.has(element.id) && !isLine(element) && element.type !== "pencil" && elementIntersectsBox(element, area))
+    .map(getNormalizedBounds);
+}
+
+/** Guides for the two edges that meet in the corner that is being dragged. */
+function cornerGuides(box: Box, corner: Corner, targets: Box[]): Guide[] {
+  return findGuides(box, targets, {
+    x: [corner.includes("left") ? "start" : "end"],
+    y: [corner.includes("top") ? "start" : "end"]
+  }, false);
+}
 
 /** Drops samples that hardly moved. A 1000 Hz mouse sends hundreds of them per second. */
 function thinSamples(existing: Point[], samples: Point[], zoom: number): Point[] {
@@ -163,6 +189,7 @@ export function useCanvas({
   const pendingMove = useRef<PointerMove | null>(null);
   const pendingStroke = useRef<PointerSample[]>([]);
   const spaceHeld = useRef(false);
+  const guides = useRef<Guide[]>([]);
 
   function flushPointerMove() {
     const move = pendingMove.current;
@@ -353,6 +380,8 @@ export function useCanvas({
       drawMarqueeBox(context, box);
     }
 
+    drawAlignmentGuides(context, guides.current, currentViewport.zoom, theme);
+
     // F2.5: Render glowing laser pointer trail
     const laserPoints = useBoardStore.getState().laserPoints;
     const now = Date.now();
@@ -407,6 +436,7 @@ export function useCanvas({
         if (remaining) collaboration.emitReplace?.(remaining);
       }
 
+      guides.current = [];
       useBoardStore.getState().setActiveElementIds([]);
       const pts = Array.from(activePointersRef.current.values());
       const p1 = pts[0];
@@ -662,7 +692,8 @@ export function useCanvas({
       activePointersRef.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
     }
 
-    const move = { clientX: event.clientX, clientY: event.clientY, buttons: event.buttons };
+    // Holding Ctrl or Cmd places something freely.
+    const move = { clientX: event.clientX, clientY: event.clientY, buttons: event.buttons, snaps: !event.ctrlKey && !event.metaKey };
     const interaction = interactionRef.current;
     if (interaction.mode === "erasing") {
       applyPointerMove(move, []);
@@ -739,6 +770,15 @@ export function useCanvas({
       return;
     }
 
+    guides.current = [];
+    const tolerance = SNAP_DISTANCE / currentViewport.zoom;
+    const targetsFor = (moving: ReadonlySet<string>) => event.snaps ? snapTargets(currentElements, moving, {
+      x: -currentViewport.x / currentViewport.zoom,
+      y: -currentViewport.y / currentViewport.zoom,
+      width: bounds.width / currentViewport.zoom,
+      height: bounds.height / currentViewport.zoom
+    }) : [];
+
     if (interaction.mode === "drawing") {
       const index = currentElements.findIndex((element) => element.id === interaction.elementId);
       if (index < 0) return;
@@ -749,7 +789,22 @@ export function useCanvas({
         currentViewport.zoom
       );
       if (interaction.isPencil && points.length === 0) return;
-      const element = updateElementDraft(currentElements[index], point, points);
+      const draft = currentElements[index];
+      const targets = interaction.isPencil || isLine(draft) ? [] : targetsFor(new Set([draft.id]));
+      const snapped = snapPoint(point, targets, tolerance);
+      // Close to where it began, a new shape follows the pointer. Snapping there would make it flat.
+      const end = {
+        x: Math.abs(point.x - draft.x) > tolerance * 2 ? snapped.x : point.x,
+        y: Math.abs(point.y - draft.y) > tolerance * 2 ? snapped.y : point.y
+      };
+      const element = updateElementDraft(draft, end, points);
+      if (targets.length) {
+        guides.current = cornerGuides(
+          getNormalizedBounds(element),
+          `${element.height < 0 ? "top" : "bottom"}-${element.width < 0 ? "left" : "right"}`,
+          targets
+        );
+      }
       const nextElements = currentElements.slice();
       nextElements[index] = element;
       setElements(nextElements);
@@ -801,13 +856,31 @@ export function useCanvas({
         return;
       }
       const idSet = new Set(interaction.elementIds);
+      const start = interaction.start ?? interaction.origin;
+      const lastPull = interaction.pull ?? { x: 0, y: 0 };
+      let pull = { x: 0, y: 0 };
+      // A click with an unsteady hand is not a drag, so it must not make a shape jump.
+      if (interaction.pull || Math.hypot(point.x - start.x, point.y - start.y) > tolerance) {
+        const selected = currentElements.filter((element) => idSet.has(element.id));
+        const shapes = selected.filter((element) => !isLine(element));
+        const box = getCombinedBounds(shapes.length ? shapes : selected);
+        if (box) {
+          const free = { ...box, x: box.x + deltaX - lastPull.x, y: box.y + deltaY - lastPull.y };
+          const snap = snapBox(free, targetsFor(idSet), tolerance);
+          pull = { x: snap.dx, y: snap.dy };
+          guides.current = snap.guides;
+        }
+      }
       // Lines attached to a moved shape follow with the attached end.
-      const nextElements = moveElements(currentElements, idSet, deltaX, deltaY);
+      const nextElements = moveElements(currentElements, idSet, deltaX - lastPull.x + pull.x, deltaY - lastPull.y + pull.y);
       setElements(nextElements);
       interactionRef.current = {
         ...interaction,
-        origin: point
+        origin: point,
+        start,
+        pull
       };
+      scheduleRender();
       const updatedElements = nextElements.filter((element, index) => element !== currentElements[index]);
       updatedElements.forEach((el) => collaboration.emitElementUpdate(el));
       return;
@@ -815,9 +888,12 @@ export function useCanvas({
 
     if (interaction.mode === "resizing") {
       interaction.hasMoved = true;
+      const current = currentElements.find((element) => element.id === interaction.elementId);
+      const targets = current && !isLine(current) ? targetsFor(new Set([current.id])) : [];
+      const corner = snapPoint(point, targets, tolerance);
       const nextElements = currentElements.map((element) =>
         element.id === interaction.elementId
-          ? resizeElement(element, interaction.handle, point)
+          ? resizeElement(element, interaction.handle, corner)
           : element
       );
       setElements(nextElements);
@@ -825,6 +901,7 @@ export function useCanvas({
         (candidate) => candidate.id === interaction.elementId
       );
       if (element) {
+        guides.current = cornerGuides(getNormalizedBounds(element), interaction.handle, targets);
         collaboration.emitElementUpdate(element);
       }
       return;
@@ -836,12 +913,15 @@ export function useCanvas({
       const targetInitialEls = interaction.initialElements.filter((el) =>
         idSet.has(el.id)
       );
+      const targets = targetsFor(idSet);
       const resizedTargets = resizeElementsGroup(
         targetInitialEls,
         interaction.initialBounds,
         interaction.handle,
-        point
+        snapPoint(point, targets, tolerance)
       );
+      const resizedBounds = getCombinedBounds(resizedTargets);
+      if (resizedBounds) guides.current = cornerGuides(resizedBounds, interaction.handle, targets);
       const targetMap = new Map(resizedTargets.map((el) => [el.id, el]));
 
       const nextElements = currentElements.map((el) =>
@@ -879,6 +959,10 @@ export function useCanvas({
     }
 
     const interaction = interactionRef.current;
+    if (guides.current.length) {
+      guides.current = [];
+      scheduleRender();
+    }
     useBoardStore.getState().setActiveElementIds([]);
     if (interaction.mode === "drawing") {
       const current = useBoardStore.getState().elements;

@@ -6,6 +6,7 @@ import type {
 import { resolveImageUrl } from "@/lib/api";
 import { newId } from "@/lib/id";
 import { sketchInkColor } from "@/lib/sketchInk";
+import type { Guide } from "@/lib/snapping";
 import { isRough, tracePencil, traceRough } from "./strokePath";
 import { BOARD_TEXT_FONT, NOTE_FONT, textMeasurer, wrapText } from "./textLayout";
 
@@ -1067,6 +1068,27 @@ export function drawMultiSelectionBox(
 ) {
   const bounds = getCombinedBounds(elements);
   if (elements.length > 1 && bounds) drawSelectionOutline(context, bounds, zoom, theme);
+}
+
+export function drawAlignmentGuides(context: CanvasRenderingContext2D, guides: Guide[], zoom = 1, theme: "dark" | "light" = "dark") {
+  if (!guides.length) return;
+  context.save();
+  context.strokeStyle = theme === "dark" ? "#ff8cc3" : "#d6247f";
+  context.lineWidth = 1.5 / zoom;
+  context.beginPath();
+  for (const { x1, y1, x2, y2, isGap } of guides) {
+    context.moveTo(x1, y1);
+    context.lineTo(x2, y2);
+    if (!isGap) continue;
+    // Equal gaps get a small bar at both ends, like a measurement.
+    const [barX, barY] = y1 === y2 ? [0, 5 / zoom] : [5 / zoom, 0];
+    for (const [x, y] of [[x1, y1], [x2, y2]]) {
+      context.moveTo(x - barX, y - barY);
+      context.lineTo(x + barX, y + barY);
+    }
+  }
+  context.stroke();
+  context.restore();
 }
 
 export function drawMarqueeBox(

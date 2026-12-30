@@ -34,6 +34,7 @@ graph TD
 
 - **Infinite Canvas**: Scroll or hold Space and drag to move, Ctrl/Cmd + scroll or pinch to zoom, and two-finger touch gestures. Only elements in view are drawn, so large boards stay smooth.
 - **Complete Tool Suite**: Pencil, rectangle, diamond, ellipse, line, arrow, multi-line text, sticky notes, images, laser pointer and eraser, with solid, dashed or hand-drawn outlines.
+- **Alignment guides**: Shapes snap to the edges, middles and equal gaps of their neighbors while you move, resize or draw them. Hold Ctrl/Cmd to place something freely.
 - **Clipboard**: Cut, copy and paste elements within a board, between boards and between tabs. Paste an image or plain text from any other app.
 - **Exports**: PNG at double resolution and SVG, both matching the canvas in the current theme.
 - **Real-Time Collaboration**: Live cursors with server-assigned identities, presence avatars, and **Follow User** mode.
