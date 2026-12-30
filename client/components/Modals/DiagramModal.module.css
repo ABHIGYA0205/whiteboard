@@ -1,0 +1,17 @@
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: 20px; }
+.side { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 14px; }
+.side textarea { resize: vertical; }
+.side b { color: var(--text); font-weight: 620; }
+.examples button { display: inline-flex; min-height: 32px; padding: 0 5px; border-radius: 7px; color: var(--workspace-accent-text); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+/* A long diagram scrolls, because shrinking it would make its text unreadable. */
+.preview { display: flex; height: min(400px, 54dvh); min-height: 230px; overflow: auto; overscroll-behavior: contain; }
+.preview img { flex: none; margin: auto; max-width: none; }
+.preview p { max-width: 24ch; margin: auto; text-align: center; }
+.actions { align-items: center; margin-top: 18px; }
+
+@media (max-width: 760px) {
+  .layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .preview { order: -1; height: 214px; min-height: 0; }
+  .actions { position: sticky; bottom: 0; margin: 14px 0 -16px; padding-block: 10px 16px; background: var(--modal-bg); }
+  .actions > button { flex: 1; }
+}

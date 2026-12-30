@@ -1,21 +1,22 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
-import { X, Loader2 } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { Window } from "@/components/Common/Window";
+import ui from "@/components/Common/Window.module.css";
 import { generateAiImage, getAiCapabilities, type AiAvailability, type AiCapabilities, type GenerateAiImageResult } from "@/lib/api";
 import styles from "./AiImageModal.module.css";
 
-type AiImageModalProps = {
-  isOpen: boolean;
+type Props = {
   onClose: () => void;
   initialPrompt?: string;
   sketchBase64?: string;
+  /** The drawing was not selected, but is what was drawn last. */
   isClusterUsed?: boolean;
   onGenerate: (imageUrl: string, width: number, height: number) => void;
 };
 
 const AI_IMAGE_STYLES = [
-  ["digital", "Digital art"], ["photo", "Photorealistic"], ["3d", "3D render"],
+  ["digital", "Digital art"], ["photo", "Photo"], ["3d", "3D render"],
   ["anime", "Anime"], ["cyberpunk", "Cyberpunk"], ["watercolor", "Watercolor"], ["vector", "Vector"]
 ] as const;
 
@@ -24,66 +25,28 @@ const availabilityMessage: Record<NonNullable<AiAvailability>, string> = {
   credit: "The configured image providers are out of generation credit. Contact the site owner.",
   key: "The image provider rejected this server’s key. Contact the site owner.",
   permission: "This server’s key needs permission to generate images.",
-  unreachable: "Could not reach the image service. Close and reopen the studio to retry."
+  unreachable: "Could not reach the image service. Close this window and open it again to retry."
 };
 
-export function AiImageModal({
-  isOpen,
-  onClose,
-  initialPrompt = "",
-  sketchBase64,
-  isClusterUsed = false,
-  onGenerate
-}: AiImageModalProps) {
-  const [prompt, setPrompt] = useState("");
+/** One stage for the whole story: your drawing, then the image that is being made from it, then the result. */
+export function AiImageModal({ onClose, initialPrompt = "", sketchBase64, isClusterUsed = false, onGenerate }: Props) {
+  const [prompt, setPrompt] = useState(initialPrompt);
   const [styleId, setStyleId] = useState<string>(AI_IMAGE_STYLES[0][0]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
-  const [activeSketch, setActiveSketch] = useState<string | undefined>(undefined);
-  const [clusterNotice, setClusterNotice] = useState(false);
+  const [activeSketch, setActiveSketch] = useState(sketchBase64);
   const [capabilities, setCapabilities] = useState<AiCapabilities | null>(null);
   const [generatedResult, setGeneratedResult] = useState<GenerateAiImageResult | null>(null);
   const [naturalDimensions, setNaturalDimensions] = useState<{ width: number; height: number } | null>(null);
-
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const prevIsOpenRef = useRef(false);
-
-  // Capture sketch and initialize state ONCE when modal opens (2.3)
-  useEffect(() => {
-    if (isOpen && !prevIsOpenRef.current) {
-      setPrompt(initialPrompt || "");
-      setError(null);
-      setProgress(0);
-      setIsGenerating(false);
-      setGeneratedResult(null);
-      setNaturalDimensions(null);
-      setCapabilities(null);
-      setActiveSketch(sketchBase64 || undefined);
-      setClusterNotice(Boolean(isClusterUsed));
-
-      getAiCapabilities().then((caps) => {
-        setCapabilities(caps);
-      });
-
-      if (window.matchMedia("(pointer: fine) and (min-width: 700px)").matches) {
-        setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 60);
-      }
-    }
-    prevIsOpenRef.current = isOpen;
-  }, [isOpen, initialPrompt, sketchBase64, isClusterUsed]);
 
   useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen && !isGenerating) {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isOpen, isGenerating, onClose]);
-
-  if (!isOpen) return null;
+    let isOpen = true;
+    void getAiCapabilities().then((found) => { if (isOpen) setCapabilities(found); });
+    if (window.matchMedia("(pointer: fine)").matches) inputRef.current?.focus({ preventScroll: true });
+    return () => { isOpen = false; };
+  }, []);
 
   const hasSketch = Boolean(activeSketch);
   const useSketch = hasSketch && Boolean(capabilities?.sketch);
@@ -91,13 +54,9 @@ export function AiImageModal({
   const canSubmit = canGenerate && !isGenerating && Boolean(prompt.trim());
   const buttonLabel = useSketch ? "Generate from sketch" : "Generate from text";
 
-  const handleGenerate = async (e?: React.FormEvent) => {
-    e?.preventDefault();
+  const handleGenerate = async (event: FormEvent) => {
+    event.preventDefault();
     const cleanPrompt = prompt.trim();
-    if (!cleanPrompt) {
-      setError("Please describe what image you want to create.");
-      return;
-    }
     if (!canSubmit) return;
 
     setIsGenerating(true);
@@ -119,11 +78,12 @@ export function AiImageModal({
 
       setProgress(100);
       setGeneratedResult(res);
-    } catch (err: any) {
-      if (["SKETCH_UNAVAILABLE", "AI_NOT_CONFIGURED", "IMAGE_CREDIT", "IMAGE_ACCESS"].includes(err?.code)) {
+    } catch (reason) {
+      const { code = "", message } = reason as { code?: string; message?: string };
+      if (["SKETCH_UNAVAILABLE", "AI_NOT_CONFIGURED", "IMAGE_CREDIT", "IMAGE_ACCESS"].includes(code)) {
         setCapabilities(await getAiCapabilities());
       }
-      setError(err?.message || "Image service unavailable. Try again.");
+      setError(message || "Image service unavailable. Try again.");
     } finally {
       setIsGenerating(false);
     }
@@ -136,84 +96,80 @@ export function AiImageModal({
     }
   };
 
-  const resultCaption = generatedResult ? [
-    generatedResult.provider,
-    generatedResult.sketchGuided ? "Sketch-guided" : "Generated from text"
-  ].filter(Boolean).join(" · ") : "";
+  const isStageShown = hasSketch || isGenerating || Boolean(generatedResult);
 
   return (
-    <div className={styles.backdrop} onClick={() => !isGenerating && onClose()}>
-      <section className={`editor-dialog ${styles.dialog}`} role="dialog" aria-modal="true"
-        aria-label="AI Image Studio" onClick={(event) => event.stopPropagation()}>
-        <header className={styles.header}>
-          <h2>Generate image</h2>
-          <button className={styles.close} type="button" onClick={onClose} disabled={isGenerating} aria-label="Close modal">
-            <X size={19} />
-          </button>
-        </header>
-
-        {generatedResult ? (
-          <div className={styles.result}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={styles.preview} src={generatedResult.imageUrl} alt={prompt}
+    <Window title="Generate image" width={560} busy={isGenerating} onClose={onClose}>
+      {isStageShown && (
+        <div className={`${ui.paper} ${styles.stage}`} data-working={isGenerating}>
+          {generatedResult ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key="result" className={styles.result} src={generatedResult.imageUrl} alt={prompt}
               onLoad={({ currentTarget }) => setNaturalDimensions({ width: currentTarget.naturalWidth, height: currentTarget.naturalHeight })}
               onError={() => {
                 setGeneratedResult(null);
                 setError("Could not load the generated image. Try again.");
               }} />
-            <p className={styles.detail}>{resultCaption}</p>
-            <div className={styles.actions}>
-              <button className={styles.secondary} type="button" onClick={() => setGeneratedResult(null)}>Edit prompt</button>
-              <button className={styles.primary} type="button" disabled={!naturalDimensions} onClick={handleInsert}>Add to Canvas</button>
+          ) : useSketch || (hasSketch && !isGenerating) ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img key="sketch" className={styles.sketch} src={activeSketch} alt="Your drawing" />
+          ) : <p className={styles.quote}>{prompt}</p>}
+          {isGenerating && (
+            <div className={styles.progress} role="progressbar" aria-label="Image generation progress" aria-valuemin={0} aria-valuemax={100}
+              aria-valuenow={progress} style={{ "--done": `${progress}%` } as CSSProperties} />
+          )}
+        </div>
+      )}
+
+      {generatedResult ? (
+        <>
+          <p className={`${ui.hint} ${styles.caption}`}>
+            Made {generatedResult.provider ? `by ${generatedResult.provider} ` : ""}from your {generatedResult.sketchGuided ? "drawing" : "text"}
+          </p>
+          <div className={ui.actions}>
+            <button className={ui.secondary} type="button" onClick={() => setGeneratedResult(null)}>Try again</button>
+            <button className={ui.primary} type="button" disabled={!naturalDimensions} onClick={handleInsert}>Add to board</button>
+          </div>
+        </>
+      ) : (
+        <form className={styles.form} onSubmit={handleGenerate}>
+          {hasSketch && !isGenerating && (
+            <div className={styles.source}>
+              <p className={ui.hint}>
+                {useSketch || !capabilities ? `Uses ${isClusterUsed ? "what you drew last" : "the drawing you selected"}.`
+                  : "Making images from drawings is not available right now. Your text still works."}
+              </p>
+              <button type="button" onClick={() => setActiveSketch(undefined)}>Use text only</button>
+            </div>
+          )}
+          {capabilities?.textReason && !useSketch && (
+            <p role="status" className={ui.notice}>{availabilityMessage[capabilities.textReason]}</p>
+          )}
+          <div>
+            <label className={ui.label} htmlFor="image-prompt">What should it show?</label>
+            <textarea id="image-prompt" ref={inputRef} className={`${ui.input} ${styles.prompt}`} rows={3} maxLength={300} disabled={isGenerating}
+              value={prompt} placeholder="A cosy reading corner with a big window and plants"
+              onChange={(event) => {
+                setPrompt(event.currentTarget.value);
+                setError(null);
+              }} />
+          </div>
+          <div>
+            <p className={ui.label} id="image-style">Style</p>
+            <div className={ui.chips} role="group" aria-labelledby="image-style">
+              {AI_IMAGE_STYLES.map(([id, label]) => (
+                <button key={id} type="button" disabled={isGenerating} aria-pressed={styleId === id} onClick={() => setStyleId(id)}>{label}</button>
+              ))}
             </div>
           </div>
-        ) : (
-          <form className={styles.form} onSubmit={handleGenerate}>
-            {hasSketch && (
-              <div className={styles.sketch}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={activeSketch} alt="Sketch thumbnail" />
-                <div>
-                  <strong>{useSketch ? clusterNotice ? "Recent drawing" : "Selected drawing" : "Sketch unavailable"}</strong>
-                  {!useSketch && capabilities?.text && <p className={styles.detail}>Generate from the prompt below.</p>}
-                </div>
-                <button className={styles.secondary} type="button" disabled={isGenerating}
-                  onClick={() => setActiveSketch(undefined)}>Use text only</button>
-              </div>
-            )}
-            {capabilities?.textReason && !useSketch && (
-              <p role="status" className={styles.notice}>{availabilityMessage[capabilities.textReason]}</p>
-            )}
-
-            <label className={styles.field}>
-              <span>Prompt <small>{prompt.length}/300</small></span>
-              <textarea ref={inputRef} aria-label="Image prompt description" rows={3}
-                maxLength={300} disabled={isGenerating} value={prompt}
-                placeholder="Describe the image you want to add"
-                onChange={(event) => {
-                  setPrompt(event.currentTarget.value);
-                  if (error) setError(null);
-                }} />
-            </label>
-
-            <label className={styles.field}>
-              <span>Style</span>
-              <select value={styleId} disabled={isGenerating} onChange={(event) => setStyleId(event.currentTarget.value)}>
-                {AI_IMAGE_STYLES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-              </select>
-            </label>
-
-            {error && <p className={styles.notice} role="alert">{error}</p>}
-            {isGenerating && <progress className={styles.progress} aria-label="Image generation progress" max={100} value={progress} />}
-            <div className={styles.actions}>
-              <button className={styles.primary} type="submit" disabled={!canSubmit}>
-                {isGenerating && <Loader2 size={16} className={styles.spinner} />}
-                {isGenerating ? "Generating…" : capabilities ? buttonLabel : "Checking image service…"}
-              </button>
-            </div>
-          </form>
-        )}
-      </section>
-    </div>
+          {error && <p className={ui.notice} role="alert">{error}</p>}
+          <div className={ui.actions}>
+            <button className={ui.primary} type="submit" disabled={!canSubmit}>
+              {isGenerating ? "Generating…" : capabilities ? buttonLabel : "Checking image service…"}
+            </button>
+          </div>
+        </form>
+      )}
+    </Window>
   );
 }

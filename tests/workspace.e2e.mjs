@@ -55,13 +55,19 @@ try {
   console.log("PASS template creates a named board whose elements survive reload");
 
   await owner.getByRole("button", { name: "Share Board Link" }).click();
-  const share = owner.getByRole("dialog", { name: "Share Board" });
-  await share.getByRole("button", { name: "Copy", exact: true }).first().click();
+  const share = owner.getByRole("dialog", { name: "Share this board" });
+  await share.getByRole("button", { name: "Copy the link: can view" }).click();
   await share.getByRole("button", { name: "Copied" }).waitFor();
   const viewerLink = await owner.evaluate(() => navigator.clipboard.readText());
+  await share.getByRole("button", { name: "Copy the link: can edit" }).click();
+  await share.getByRole("button", { name: "Copy the link: can view" }).waitFor();
+  const editorLink = await owner.evaluate(() => navigator.clipboard.readText());
+  assert.notEqual(viewerLink, editorLink);
+  // Without access to the clipboard, the link itself is shown to copy by hand.
+  await owner.evaluate(() => { navigator.clipboard.writeText = () => Promise.reject(new Error("blocked")); });
+  await share.getByRole("button", { name: "Copy the link: can view" }).click();
   assert.equal(viewerLink, await share.getByRole("textbox", { name: "Viewer invite link" }).inputValue());
-  const editorLink = await share.getByRole("textbox", { name: "Editor invite link" }).inputValue();
-  await share.getByRole("button", { name: "Close modal" }).click();
+  await share.getByRole("button", { name: /Close/ }).click();
 
   const viewerContext = await browser.newContext({ viewport: { width: 390, height: 800 } });
   const viewer = await openWorkspace(viewerContext);
@@ -157,11 +163,12 @@ try {
   assert.equal(servedImage.headers.get("content-type"), "image/png");
   assert.match(servedImage.headers.get("content-security-policy"), /sandbox/);
 
-  await owner.getByRole("button", { name: "Generate editable diagram from text prompt" }).click();
-  await owner.getByRole("textbox", { name: "Process flow description" }).fill("Draft proposal -> Team review -> Publish");
-  await owner.getByRole("button", { name: "Generate Editable Diagram", exact: true }).click();
+  await owner.getByRole("button", { name: "Create diagram" }).click();
+  await owner.getByRole("textbox", { name: "One step per line" }).fill("Draft proposal\nTeam review OK?\nyes: Publish\nno: Rewrite");
+  await owner.getByRole("button", { name: "Add to board" }).click();
   const withDiagram = await waitForSave((board) => board.elements.length > withImage.elements.length);
-  assert.ok(withDiagram.elements.some(({ type, text }) => type === "text" && /team review/i.test(text ?? "")));
+  assert.ok(withDiagram.elements.some(({ type, text }) => type === "diamond" && text === "Team review OK?"));
+  assert.equal(withDiagram.elements.filter(({ startBinding, endBinding }) => startBinding && endBinding).length, 3);
   console.log("PASS valid images keep their proportions, invalid files are rejected, and editable diagrams autosave");
 
   await viewer.goto(web);

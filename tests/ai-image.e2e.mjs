@@ -60,8 +60,8 @@ try {
   }
   await page.locator(".tool-more-btn:visible").click();
   await page.getByRole("button", { name: "Generate image", exact: true }).click();
-  const studio = page.getByRole("dialog", { name: "AI Image Studio" });
-  await studio.getByRole("textbox", { name: "Image prompt description" }).fill(prompt);
+  const studio = page.getByRole("dialog", { name: "Generate image" });
+  await studio.getByRole("textbox", { name: "What should it show?" }).fill(prompt);
   if (!live) {
     await studio.getByRole("button", { name: "Generate from sketch" }).click();
     await studio.getByRole("alert").getByText("The sketch provider is unavailable.").waitFor();
@@ -71,9 +71,9 @@ try {
   await generated.waitFor({ timeout: live ? 100_000 : 10_000 });
   await page.waitForFunction((description) => [...document.images].some((image) =>
     image.alt === description && image.complete && image.naturalWidth > 0), prompt);
-  assert.ok(await studio.getByText(live ? /Pollinations · Generated from text/ : /Hugging Face · Generated from text/).isVisible());
+  assert.ok(await studio.getByText(live ? "Made by Pollinations from your text" : "Made by Hugging Face from your text").isVisible());
   if (process.env.IMAGE_SCREENSHOT) await page.screenshot({ path: process.env.IMAGE_SCREENSHOT });
-  await studio.getByRole("button", { name: "Add to Canvas" }).click();
+  await studio.getByRole("button", { name: "Add to board" }).click();
   await studio.waitFor({ state: "hidden" });
 
   let inserted;

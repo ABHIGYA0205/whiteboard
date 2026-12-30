@@ -72,11 +72,11 @@ type ToolbarProps = {
     emitElementUpdate: (element: WhiteboardElement) => void;
   };
   onOpenTemplates?: () => void;
-  onOpenAiDiagram?: () => void;
+  onOpenDiagram?: () => void;
   isViewer?: boolean;
 };
 
-export function Toolbar({ collaboration, onOpenTemplates, onOpenAiDiagram, isViewer = false }: ToolbarProps) {
+export function Toolbar({ collaboration, onOpenTemplates, onOpenDiagram, isViewer = false }: ToolbarProps) {
   const [imageError, setImageError] = useState<string | null>(null);
   const [isAiImageModalOpen, setIsAiImageModalOpen] = useState(false);
   const [modalPrompt, setModalPrompt] = useState("");
@@ -297,8 +297,8 @@ export function Toolbar({ collaboration, onOpenTemplates, onOpenAiDiagram, isVie
 
   const lockLabel = isLocked ? "Unlock board" : "Lock board";
   const helpers = [
-    { label: "Templates", icon: <LayoutTemplate size={18} />, run: () => onOpenTemplates?.(), name: "Open Whiteboard Templates" },
-    { label: "Create diagram", icon: <Workflow size={18} />, run: () => onOpenAiDiagram?.(), name: "Generate editable diagram from text prompt" },
+    { label: "Templates", icon: <LayoutTemplate size={18} />, run: () => onOpenTemplates?.(), name: "Open Whiteboard Templates", disabled: isViewer },
+    { label: "Create diagram", icon: <Workflow size={18} />, run: () => onOpenDiagram?.(), name: "Create diagram", disabled: isViewer },
     { label: "Generate image", icon: <Wand2 size={18} />, run: handleEnhance, name: "Generate image", disabled: isViewer }
   ];
 
@@ -392,14 +392,10 @@ export function Toolbar({ collaboration, onOpenTemplates, onOpenAiDiagram, isVie
       )}
 
       {/* Modern AI Image Generation & Enhancement Modal */}
-      <AiImageModal
-        isOpen={isAiImageModalOpen}
-        onClose={() => setIsAiImageModalOpen(false)}
-        initialPrompt={modalPrompt}
-        sketchBase64={modalSketchBase64}
-        isClusterUsed={modalIsClusterUsed}
-        onGenerate={handleImageGenerated}
-      />
+      {isAiImageModalOpen && (
+        <AiImageModal onClose={() => setIsAiImageModalOpen(false)} initialPrompt={modalPrompt} sketchBase64={modalSketchBase64}
+          isClusterUsed={modalIsClusterUsed} onGenerate={handleImageGenerated} />
+      )}
     </>
   );
 }

@@ -1,85 +1,30 @@
-.backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  display: grid;
-  place-items: center;
-  padding: 14px;
-  background: #070712a0;
-  backdrop-filter: blur(5px);
-}
+.stage { position: relative; display: grid; place-items: center; height: clamp(170px, 34dvh, 320px); margin-bottom: 14px; overflow: hidden; }
+.stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.sketch { padding: 14px; }
+/* A drawing is dark on white. On the dark board it turns around. */
+:global([data-theme="dark"]) .sketch { filter: invert(1) hue-rotate(180deg); mix-blend-mode: screen; }
+:global([data-theme="light"]) .sketch { mix-blend-mode: multiply; }
+.quote { max-width: 32ch; margin: 0; padding: 0 18px; overflow: hidden; color: var(--muted); font-size: 17px; line-height: 1.45; text-align: center; overflow-wrap: anywhere; }
+.progress { position: absolute; inset: auto 0 0; height: 5px; background: var(--hover-bg); }
+.progress::after { content: ""; position: absolute; inset: 0; background: #8b5cf6; transform: scaleX(var(--done)); transform-origin: 0 50%; transition: transform 500ms ease-out; }
+.caption { margin-bottom: 14px; }
 
-.dialog {
-  width: min(100%, 494px);
-  padding: clamp(15px, 4vw, 25px);
-  border: 1px solid var(--panel-border);
-  border-radius: 15px;
-  color: var(--fg);
-  background: var(--modal-bg);
-  box-shadow: 0 24px 70px #0005;
-}
+.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.source { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.source button { flex: none; min-height: 40px; margin-right: -8px; padding: 0 8px; border-radius: 10px; color: var(--workspace-accent-text); font-size: 14px; font-weight: 600; }
+.source button:hover { background: var(--hover-bg); }
+.prompt { resize: vertical; }
+.prompt:disabled { opacity: 0.6; }
 
-.header,
-.actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+@media (max-width: 600px) {
+  .stage { height: 25dvh; min-height: 150px; }
+  /* One row that you swipe, so the button stays on the screen. */
+  .form [role="group"] { flex-wrap: nowrap; margin-inline: -16px; padding: 2px 16px; overflow-x: auto; scrollbar-width: none; }
+  .form [role="group"] button { flex: none; }
 }
-
-.header { justify-content: space-between; margin-bottom: 16px; }
-.header h2 { margin: 0; font-size: 21px; letter-spacing: -0.035em; }
-.actions { justify-content: flex-end; }
-.close, .secondary, .primary {
-  min-height: 44px;
-  border-radius: 8px;
-  padding: 7px 13px;
-  font-size: 13px;
-  font-weight: 650;
-  gap: 6px;
-}
-.close { width: 44px; padding: 0; }
-.close:hover, .secondary:hover { background: var(--hover-bg); }
-.secondary { border: 1px solid var(--panel-border); color: var(--fg); }
-.primary { background: #5751bc; color: white; }
-.primary:hover { background: #4d47ad; }
-.primary:disabled, .secondary:disabled, .close:disabled { opacity: 0.48; cursor: default; }
-
-.form, .result, .field { display: grid; gap: 13px; }
-.field { gap: 6px; font-size: 13px; font-weight: 650; }
-.field > span { display: flex; justify-content: space-between; align-items: center; }
-.field small, .detail { color: var(--muted); font-weight: 500; }
-.field textarea, .field select {
-  width: 100%;
-  min-height: 44px;
-  border: 1px solid var(--panel-border);
-  border-radius: 7px;
-  background: var(--card-bg);
-  color: var(--fg);
-  font: inherit;
-  font-size: 16px;
-  font-weight: 400;
-  padding: 8px 10px;
-}
-.field textarea { resize: vertical; }
-.field select { font-size: 16px; }
-.sketch {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 9px;
-  padding: 7px;
-  border: 1px solid var(--panel-border);
-  border-radius: 8px;
-  font-size: 13px;
-}
-.sketch img { width: 44px; height: 44px; object-fit: contain; background: #fff; border-radius: 4px; }
-.sketch button { margin-left: auto; }
-.preview { display: block; width: 100%; max-height: 46dvh; object-fit: contain; border-radius: 8px; background: var(--card-bg); }
-.detail, .notice { margin: 0; font-size: 13px; line-height: 1.45; }
-.notice { padding: 8px 10px; border-radius: 7px; background: var(--workspace-error-bg); color: var(--workspace-error-text); }
-.progress { width: 100%; height: 7px; accent-color: var(--accent); }
 @media (prefers-reduced-motion: no-preference) {
-  .spinner { animation: spin 1s linear infinite; }
+  .stage[data-working="true"]::before { content: ""; position: absolute; z-index: 1; inset: 0; background: linear-gradient(105deg, transparent 38%, rgb(167 139 250 / 0.34) 50%, transparent 62%); animation: sweep 1.7s ease-in-out infinite; }
+  .result { animation: reveal 620ms cubic-bezier(0.2, 0.9, 0.3, 1); }
 }
-@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes sweep { from { transform: translateX(-75%); } to { transform: translateX(75%); } }
+@keyframes reveal { from { opacity: 0; scale: 0.94; filter: blur(9px); } }
