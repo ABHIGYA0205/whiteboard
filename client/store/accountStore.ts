@@ -15,6 +15,8 @@ type AccountState = {
   /** Null for a guest. Guests can use everything except their boards on another device. */
   account: Account | null;
   boards: AccountBoard[];
+  /** False until it is known whether somebody is signed in. */
+  isReady: boolean;
   isOpen: boolean;
   setOpen: (isOpen: boolean) => void;
   load: () => Promise<void>;
@@ -76,11 +78,12 @@ export async function openAccountBoard(id: string): Promise<boolean> {
 export const useAccountStore = create<AccountState>((set, get) => ({
   account: null,
   boards: [],
+  isReady: false,
   isOpen: false,
   setOpen: (isOpen) => set({ isOpen }),
   load: async () => {
     if (!GOOGLE_CLIENT_ID || !getAccountSession()) {
-      set({ account: null, boards: [] });
+      set({ account: null, boards: [], isReady: true });
       return;
     }
     try {
@@ -89,6 +92,8 @@ export const useAccountStore = create<AccountState>((set, get) => ({
       if ((error as { status?: number }).status !== 401) return;
       setAccountSession(null);
       set({ account: null, boards: [] });
+    } finally {
+      set({ isReady: true });
     }
   },
   signIn: async (credential) => {

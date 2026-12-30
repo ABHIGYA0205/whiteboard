@@ -1,4 +1,4 @@
-import type { BoardComment, BoardDocument, BoardOp, WhiteboardElement } from "@shared/types";
+import type { BoardComment, BoardDocument, BoardListing, BoardOp, WhiteboardElement } from "@shared/types";
 import { getToken, setToken, clearToken } from "./boardAuth";
 import { getAccountSession } from "./accountSession";
 
@@ -113,7 +113,7 @@ export async function createBoard(
   await waitForStorage(signal ?? AbortSignal.timeout(75_000));
   const board = await request<BoardDocument>("/board", {
     method: "POST", signal, body: initial ? JSON.stringify(initial) : undefined,
-    headers: getAccountSession() ? { "X-Account-Session": getAccountSession()! } : undefined
+    headers: accountHeaders()
   });
   if (board.id && board.ownerToken) setToken(board.id, board.ownerToken);
   return board;
@@ -123,6 +123,35 @@ export function renameBoard(id: string, title: string) {
   return request<{ title: string }>(`/board/${id}`, {
     method: "PATCH", body: JSON.stringify({ title })
   }, id);
+}
+
+const accountHeaders = () => {
+  const session = getAccountSession();
+  return session ? { "X-Account-Session": session } : undefined;
+};
+const boardRequests = (ids: string[]) =>
+  JSON.stringify({ boards: ids.map((id) => ({ id, token: getToken(id) ?? undefined })) });
+
+/** What these boards are called now, what this browser may do with them, and which ones are gone. */
+export function listBoards(ids: string[]) {
+  return request<{ boards: BoardListing[]; missing: string[] }>("/board/list", {
+    method: "POST", body: boardRequests(ids), headers: accountHeaders()
+  });
+}
+
+/** Thinned-out content for a small picture of each board. */
+export function getBoardPreviews(ids: string[]) {
+  return request<{ previews: Record<string, WhiteboardElement[]> }>("/board/previews", {
+    method: "POST", body: boardRequests(ids), headers: accountHeaders()
+  });
+}
+
+export async function copyBoard(id: string): Promise<{ id: string; title: string }> {
+  const copy = await request<{ id: string; title: string; ownerToken: string }>(`/board/${id}/copy`, {
+    method: "POST", headers: accountHeaders()
+  }, id);
+  setToken(copy.id, copy.ownerToken);
+  return copy;
 }
 
 export async function claimBoard(id: string): Promise<{ ownerToken: string; board: BoardDocument }> {

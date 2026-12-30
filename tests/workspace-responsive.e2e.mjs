@@ -57,6 +57,8 @@ try {
       const box = await page.locator(selector).boundingBox();
       assert.ok(box && box.x >= 0 && box.x + box.width <= width + 1, selector + " within " + width);
     }
+    const headerButton = await page.locator("header button").last().boundingBox();
+    assert.ok(headerButton && headerButton.x + headerButton.width <= width, "header buttons within " + width);
     const recent = await page.getByRole("region", { name: "Recent boards" }).boundingBox();
     const invite = await page.getByRole("region", { name: "Open a board link" }).boundingBox();
     assert.ok(recent && invite && Math.abs(recent.width - invite.width) < 1, "Matched panel widths at " + width);
@@ -71,7 +73,8 @@ try {
     }
   }
 
-  await page.setViewportSize({ width: 390, height: 568 });
+  // A narrow phone leaves the Templates link out.
+  await page.setViewportSize({ width: 480, height: 568 });
   assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior), "smooth");
   await page.getByRole("link", { name: "Templates", exact: true }).click();
   await page.waitForFunction(() => location.hash === "#templates" && window.scrollY > 0);
