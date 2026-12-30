@@ -19,7 +19,7 @@ Users who have used any whiteboard will notice these are missing within 30 secon
 | F1.4 | **Image upload** | Drag & drop / paste / file picker → object storage → element | ★★★★★ | S | **Done** |
 | F1.5 | **Arrow binding** | Anchors stick to shapes and re-route when shapes move | ★★★★★ | M | **Done** (follows moves, not resizes) |
 | F1.6 | **Z-order controls** | Bring to front/back, forward/backward (`[`, `]`, `Shift+[`, `Shift+]`) | ★★★★ | S | **Done** |
-| F1.7 | **Snapping + alignment guides** | Snap to edges/centres, show guides, equal-spacing hints | ★★★★ | M | Backlog |
+| F1.7 | **Snapping + alignment guides** | Snap to edges/centres, show guides, equal-spacing hints | ★★★★ | M | Done |
 | F1.8 | **`perfect-freehand` strokes** | Pressure/velocity taper so pencil feels like ink, not a polyline | ★★★★ | S | Backlog |
 | F1.9 | **Text that behaves** | Multi-line, wrapping, font family/size picker, alignment | ★★★★ | M | Partly done (wrapping and sizes; no font or alignment picker) |
 | F1.10 | **Shape styling** | Dashed/dotted strokes, opacity, fills/patterns, rounded corners, elbow/curved lines | ★★★★ | S | Partly done (dashes, opacity, fills, rounded, hand-drawn; no curved lines) |

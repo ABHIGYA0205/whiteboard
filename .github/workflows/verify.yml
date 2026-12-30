@@ -86,6 +86,7 @@ jobs:
           node tests/canvas-editing.e2e.mjs
           restart_api
           node tests/canvas-input.e2e.mjs
+          node tests/alignment.e2e.mjs
           node tests/home-motion.e2e.mjs
           node tests/accounts.e2e.mjs
           node tests/link-previews.e2e.mjs
