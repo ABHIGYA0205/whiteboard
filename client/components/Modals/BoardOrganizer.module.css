@@ -4,16 +4,16 @@
   background: var(--modal-bg);
   color: var(--text);
   border: 1px solid var(--modal-border);
-  border-radius: 20px;
+  border-radius: 22px;
   padding: 0;
-  box-shadow: 0 24px 90px #06071a55;
+  box-shadow: 0 40px 120px -20px rgb(6 2 30 / 0.65);
   font: inherit;
   font-size: 14px;
 }
-.dialog::backdrop { background: #04061788; backdrop-filter: blur(5px); }
+.dialog::backdrop { background: rgb(8 5 20 / 0.62); backdrop-filter: blur(6px); }
 .body { padding: clamp(14px, 4vw, 24px); display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .body :is(header, footer, nav, .summary, .row) { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
-.body h2 { margin: 0; letter-spacing: -.035em; font-size: 21px; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.body h2 { margin: 0; letter-spacing: -.04em; font-size: clamp(20px, 2.4vw, 24px); font-weight: 680; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
 .body button { padding: 9px; border-radius: 9px; font-size: 13px; gap: 6px; font-weight: 550; }
 .body button:disabled { opacity: .52; cursor: default; }
 .body button:enabled:hover { background: var(--hover-bg); }

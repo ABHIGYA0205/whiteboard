@@ -230,11 +230,11 @@ try {
   await joining.getByRole("button", { name: "Continue to Board" }).click();
   releaseJoin();
   const presenceButton = alice.getByRole("button", { name: "Active collaborators" });
-  const collaborators = alice.getByRole("dialog", { name: "Active Collaborators" });
+  const collaborators = alice.getByRole("dialog", { name: "On this board" });
   // The avatar stack only shows a subset of collaborators at this viewport size.
   await presenceButton.click();
   await collaborators.getByText("Avery", { exact: true }).waitFor();
-  await collaborators.getByRole("button", { name: "Close active collaborators" }).click();
+  await collaborators.getByRole("button", { name: "Close" }).click();
   await joining.mouse.move(710, 555);
   await alice.locator(".remote-cursor-badge").getByText("Avery", { exact: true }).waitFor();
 

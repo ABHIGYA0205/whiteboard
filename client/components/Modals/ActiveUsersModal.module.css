@@ -1,0 +1,8 @@
+.people { max-height: 46dvh; margin: 0 -8px 12px; padding: 0; overflow-y: auto; list-style: none; }
+.people li { display: flex; align-items: center; gap: 11px; min-height: 52px; padding: 0 4px 0 8px; }
+.avatar { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; color: #fff; font-size: 14px; font-weight: 700; }
+.name { flex: 1; min-width: 0; overflow: hidden; font-weight: 580; text-overflow: ellipsis; white-space: nowrap; }
+.name small { color: var(--muted); font-size: 14px; font-weight: 450; }
+.action { flex: none; gap: 6px; min-height: 40px; padding: 0 11px; border-radius: 11px; color: var(--muted); font-size: 14px; font-weight: 580; }
+.action:hover { background: var(--hover-bg); color: var(--text); }
+.action[aria-pressed="true"] { background: #6431f5; color: #fff; }

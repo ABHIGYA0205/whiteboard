@@ -125,25 +125,26 @@ try {
     async function checkModal(name) {
       const dialog = page.getByRole("dialog", { name });
       await fits(dialog, info + " " + name);
+      assert.ok(await dialog.evaluate((panel) => panel.scrollWidth <= panel.clientWidth), info + " " + name + " scrolls sideways");
       await dialog.getByRole("button", { name: /Close/ }).first().click();
       await dialog.waitFor({ state: "hidden" });
     }
 
     await page.getByRole("button", { name: "Share Board Link" }).click();
-    await checkModal("Share Board");
+    await checkModal("Share this board");
     await page.getByRole("button", { name: "Active collaborators" }).click();
-    await checkModal("Active Collaborators");
+    await checkModal("On this board");
     await openTool("Open Whiteboard Templates");
-    await checkModal("Templates");
-    await openTool(/Generate editable diagram from text prompt|AI Prompt to Diagram/);
-    await checkModal("AI Diagram Architect");
+    await checkModal("Start from a template");
+    await openTool("Create diagram");
+    await checkModal("Create a diagram");
     await openTool(/Generate image/);
-    await checkModal("AI Image Studio");
+    await checkModal("Generate image");
     await page.getByRole("button", { name: "Open menu" }).click();
     const menu = page.getByRole("dialog", { name: "Board settings and file menu" });
     await fits(menu, info + " side menu");
     await menu.getByRole("button", { name: "Keyboard Shortcuts & Help" }).click();
-    await checkModal("Keyboard Shortcuts");
+    await checkModal("Keyboard shortcuts");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
     console.log("PASS", info, "editor, sharing, collaborators, templates, diagrams, image studio, menu and shortcuts");
   }

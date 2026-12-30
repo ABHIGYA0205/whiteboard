@@ -58,7 +58,7 @@ You already have the model plumbing; these are the ones that make it feel intell
 | # | Feature | Notes | Impact | Effort | Status |
 |---|---|---|---|---|---|
 | F3.1 | **Real sketch → image** | img2img / ControlNet so the drawing actually conditions the result | ★★★★★ | M | **Done** (needs a Pollinations key) |
-| F3.2 | **Prompt → diagram** | Prompt emits native editable `rect`, `arrow`, `text` elements laid out nicely | ★★★★★ | M | **Done** |
+| F3.2 | **Text → diagram** | Steps written as text become editable shapes and arrows, with decisions and three layouts | ★★★★★ | M | **Done** |
 | F3.3 | **ML-grade shape recognition** | `$1 Unistroke Recognizer` (~80 LOC) for arrows/triangles/stars | ★★★★ | M | Backlog |
 | F3.4 | **Handwriting → text** | Capture region → VLM/OCR → replace strokes with a text element | ★★★★ | M | Backlog |
 | F3.5 | **"Tidy my board"** | Cluster + auto-layout into a grid using your existing bounds math | ★★★★ | M | Backlog |

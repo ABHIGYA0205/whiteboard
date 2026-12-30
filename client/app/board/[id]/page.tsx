@@ -23,7 +23,7 @@ import { DEFAULT_BOARD_TITLE, MAX_BOARD_TITLE_LENGTH } from "@shared/types";
 import { ShortcutsModal } from "@/components/Modals/ShortcutsModal";
 import { ShareModal } from "@/components/Modals/ShareModal";
 import { TemplatesModal } from "@/components/Modals/TemplatesModal";
-import { AiDiagramModal } from "@/components/Modals/AiDiagramModal";
+import { DiagramModal } from "@/components/Modals/DiagramModal";
 import { UserNameModal } from "@/components/Modals/UserNameModal";
 import { ActiveUsersModal } from "@/components/Modals/ActiveUsersModal";
 import { Minimap } from "@/components/Canvas/Minimap";
@@ -107,7 +107,7 @@ export default function BoardPage({ params }: BoardPageProps) {
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
   const [isTemplatesOpen, setIsTemplatesOpen] = useState(false);
-  const [isAiDiagramOpen, setIsAiDiagramOpen] = useState(false);
+  const [isDiagramOpen, setIsDiagramOpen] = useState(false);
   const [isUserNameModalOpen, setIsUserNameModalOpen] = useState(false);
   const [isActiveUsersOpen, setIsActiveUsersOpen] = useState(false);
   const [currentUserName, setCurrentUserName] = useState("");
@@ -475,6 +475,11 @@ export default function BoardPage({ params }: BoardPageProps) {
     />
   );
 
+  const showAdded = (all: WhiteboardElement[], added: WhiteboardElement[]) => {
+    collaboration.emitReplace(all);
+    fitBoardContent(added);
+  };
+
   return (
     <main
       className="board-shell"
@@ -540,7 +545,7 @@ export default function BoardPage({ params }: BoardPageProps) {
       <Toolbar
         collaboration={collaboration}
         onOpenTemplates={() => setIsTemplatesOpen(true)}
-        onOpenAiDiagram={() => setIsAiDiagramOpen(true)}
+        onOpenDiagram={() => setIsDiagramOpen(true)}
         isViewer={isViewer}
       />
       {!isViewer && <StyleTray emitReplace={collaboration.emitReplace} />}
@@ -762,11 +767,10 @@ export default function BoardPage({ params }: BoardPageProps) {
       <Minimap />
 
       {/* Modals */}
-      <ShortcutsModal isOpen={isShortcutsOpen} onClose={() => setIsShortcutsOpen(false)} />
-      <ShareModal isOpen={isShareOpen} onClose={() => setIsShareOpen(false)} boardId={boardId} isViewer={isViewer} />
-      {isTemplatesOpen && <TemplatesModal onClose={() => setIsTemplatesOpen(false)}
-        onInsert={(all, added) => { collaboration.emitReplace(all); fitBoardContent(added); }} />}
-      <AiDiagramModal isOpen={isAiDiagramOpen} onClose={() => setIsAiDiagramOpen(false)} collaboration={collaboration} />
+      {isShortcutsOpen && <ShortcutsModal onClose={() => setIsShortcutsOpen(false)} />}
+      {isShareOpen && <ShareModal onClose={() => setIsShareOpen(false)} boardId={boardId} isViewer={isViewer} />}
+      {isTemplatesOpen && <TemplatesModal onClose={() => setIsTemplatesOpen(false)} onInsert={showAdded} />}
+      {isDiagramOpen && <DiagramModal onClose={() => setIsDiagramOpen(false)} onInsert={showAdded} />}
       <UserNameModal
         isOpen={isUserNameModalOpen}
         initialName={currentUserName}
@@ -776,13 +780,8 @@ export default function BoardPage({ params }: BoardPageProps) {
         }}
         onClose={() => setIsUserNameModalOpen(false)}
       />
-      <ActiveUsersModal
-        isOpen={isActiveUsersOpen}
-        onClose={() => setIsActiveUsersOpen(false)}
-        presenceUsers={presenceUsers}
-        currentUserName={currentUserName}
-        onOpenUserNameModal={() => setIsUserNameModalOpen(true)}
-      />
+      {isActiveUsersOpen && <ActiveUsersModal onClose={() => setIsActiveUsersOpen(false)} presenceUsers={presenceUsers}
+        currentUserName={currentUserName} onRename={() => setIsUserNameModalOpen(true)} />}
 
       {/* A1.4: Board cleared undo toast */}
       {clearedElementsBackup && (

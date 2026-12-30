@@ -25,7 +25,7 @@ const [viewer, editor] = [await share("viewer"), await share("editor")];
 
 const browser = await chromium.launch({ headless: true });
 async function open(token) {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: ["clipboard-read", "clipboard-write"] });
   await context.addInitScript(() => localStorage.setItem("whiteboard_user_name", "Tester"));
   const page = await context.newPage();
   await page.goto(`${BASE_URL}${path}?share=${token}`);
@@ -44,22 +44,18 @@ try {
   const inviteBox = (page) => page.getByLabel("Board invite link");
   const resetNotice = (page) => page.getByText("The owner has reset the links to this board.");
   await owner.getByRole("button", { name: "Share Board Link" }).click();
-  const dialog = owner.getByRole("dialog", { name: "Share Board" });
-  const linkBox = dialog.getByRole("textbox", { name: "Editor invite link" });
-  const linkInBox = async (previous) => {
-    for (let i = 0; i < 100; i++) {
-      const value = await linkBox.inputValue();
-      if (value.includes("?share=") && value !== previous) return value;
-      await owner.waitForTimeout(100);
-    }
-    throw new Error("No new link appeared");
+  const dialog = owner.getByRole("dialog", { name: "Share this board" });
+  // Clicks wait until the button is enabled, which is when the links are there.
+  const copyLink = async () => {
+    await dialog.getByRole("button", { name: /Copy the link: can edit|Copied/ }).click();
+    return owner.evaluate(() => navigator.clipboard.readText());
   };
-  const oldLink = await linkInBox();
+  const oldLink = await copyLink();
 
   // Changing your mind changes nothing.
   await dialog.getByRole("button", { name: "Reset links…" }).click();
   await dialog.getByRole("button", { name: "Keep links" }).click();
-  assert.equal(await linkBox.inputValue(), oldLink);
+  assert.equal(await copyLink(), oldLink);
   assert.equal((await api(path, editor)).status, 200);
 
   await dialog.getByRole("button", { name: "Reset links…" }).click();
@@ -85,13 +81,14 @@ try {
   await resetNotice(viewerPage).waitFor();
 
   // The owner is still connected and can still save. The new link works, also when it is pasted.
-  const newLink = await linkInBox(oldLink);
+  const newLink = await copyLink();
+  assert.notEqual(newLink, oldLink);
   assert.equal((await api(`${path}/ops`, board.ownerToken, "POST", add("second"))).status, 200);
   await inviteBox(editorPage).fill(newLink);
   await editorPage.getByRole("button", { name: "Unlock", exact: true }).click();
   await editorPage.waitForLoadState("load");
   await editorPage.locator(".readonly-banner").waitFor({ state: "detached" });
-  await dialog.getByRole("button", { name: "Close modal" }).click();
+  await dialog.getByRole("button", { name: /Close/ }).click();
   assert.equal((await api(path, new URL(newLink).searchParams.get("share"))).elements.length, 2);
 
   // A second reset ends the second set of links too.
