@@ -17,6 +17,8 @@ const ACTIONS = {
 };
 
 function actionsFor({ role }: ListedBoard): BoardAction[] {
+  // Until the server has said whose board it is, no action is safe to offer.
+  if (role === undefined) return [];
   if (role === "owner") return ["rename", "copy", "delete"];
   return role ? ["copy", "remove"] : ["remove"];
 }
@@ -99,7 +101,7 @@ export function BoardCard({ board, isLocalOnly, isBusy, onAction }: {
       {hasAccess
         ? <Link href={`/board/${encodeURIComponent(board.id)}`} prefetch={false} className={styles.open}>{content}</Link>
         : <div className={styles.open}>{content}</div>}
-      <CardMenu board={board} isBusy={isBusy} onAction={onAction} />
+      {board.role !== undefined && <CardMenu board={board} isBusy={isBusy} onAction={onAction} />}
     </li>
   );
 }

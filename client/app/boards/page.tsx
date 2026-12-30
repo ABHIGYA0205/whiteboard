@@ -17,6 +17,9 @@ import { DEFAULT_BOARD_TITLE, MAX_BOARD_TITLE_LENGTH, MAX_LISTED_BOARDS, type Bo
 import home from "../home.module.css";
 import styles from "@/components/Boards/Boards.module.css";
 
+// The server can be asleep or restarting. The page asks again by itself, less and less often.
+const FIRST_RETRY = 4000;
+const LONGEST_RETRY = 60_000;
 const NOTHING: ReadonlySet<string> = new Set();
 const messageOf = (error: unknown) => error instanceof Error && error.name !== "TimeoutError"
   ? error.message : "The server did not answer. Please try again.";
@@ -38,10 +41,13 @@ export default function BoardsPage() {
   const [notice, setNotice] = useState<{ text: string; isError: boolean } | null>(null);
   const [dialog, setDialog] = useState<{ kind: "rename" | "delete"; board: ListedBoard } | null>(null);
   const [dialogError, setDialogError] = useState<string | null>(null);
+  const [isWaiting, setIsWaiting] = useState(false);
   const newest = useRef(0);
+  const retry = useRef({ timer: 0, delay: FIRST_RETRY });
 
   const refresh = useCallback(async () => {
     const request = ++newest.current;
+    window.clearTimeout(retry.current.timer);
     const opened = readRecentBoards();
     setRecent(opened);
     const inAccount = new Set(useAccountStore.getState().boards.map(({ id }) => id));
@@ -60,14 +66,21 @@ export default function BoardsPage() {
       }
       setListings(answer.boards);
       setMissing(new Set(answer.missing));
-    } catch (error) {
+      setIsWaiting(false);
+      retry.current.delay = FIRST_RETRY;
+    } catch {
       if (request !== newest.current) return;
-      setListings((previous) => previous ?? []);
-      setNotice({ text: messageOf(error), isError: true });
+      setIsWaiting(true);
+      retry.current.timer = window.setTimeout(() => void refresh(), retry.current.delay);
+      retry.current.delay = Math.min(LONGEST_RETRY, retry.current.delay * 2);
     }
   }, []);
 
   useEffect(() => { if (isReady) void refresh(); }, [isReady, account?.id, accountBoards.length, refresh]);
+  useEffect(() => () => {
+    newest.current++;
+    window.clearTimeout(retry.current.timer);
+  }, []);
   useEffect(() => {
     const show = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
@@ -115,7 +128,8 @@ export default function BoardsPage() {
       setDialogError(null);
       setDialog({ kind: action, board });
     } else if (action === "remove") {
-      forgetToken(board.id);
+      // An owner key is the only proof of a guest's board, so it never goes away with a list entry.
+      if (!listOwnedBoards().some(({ id }) => id === board.id)) forgetToken(board.id);
       setRecent(removeRecentBoard(board.id));
       setListings((previous) => previous?.filter(({ id }) => id !== board.id) ?? null);
       setNotice({ text: `Removed “${board.title}” from this list.`, isError: false });
@@ -206,6 +220,12 @@ export default function BoardsPage() {
             </p>
           )}
           <p className={styles.notice} role={notice?.isError ? "alert" : "status"} data-error={notice?.isError}>{notice?.text}</p>
+
+          {isWaiting && (
+            <p className={styles.notice} role="status">
+              Waiting for the server to send pictures and dates. This page keeps trying, and you can already open your boards.
+            </p>
+          )}
 
           {shown.length > 0 && (
             <ul className={styles.grid} aria-label="Boards">

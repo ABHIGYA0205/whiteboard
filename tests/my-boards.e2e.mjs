@@ -81,6 +81,18 @@ try {
     return yellow > 200;
   }, `/board/${mine.id}`);
 
+  // --- While the server does not answer, boards can be opened but nothing can be lost, and the page recovers by itself.
+  let isDown = true;
+  await page.route("**/board/list", (route) => isDown ? route.fulfill({ status: 404, contentType: "text/html", body: "<html></html>" }) : route.continue());
+  await page.reload();
+  await page.getByText("This page keeps trying").waitFor();
+  assert.equal(await page.getByText("404").count(), 0);
+  assert.equal(await card("Old name").getByRole("link").count(), 1);
+  assert.equal(await page.getByRole("button", { name: /^Options for/ }).count(), 0, "no actions while the owner is not known");
+  isDown = false;
+  await card("Launch plan").locator("canvas").waitFor();
+  await page.getByText("This page keeps trying").waitFor({ state: "detached" });
+
   // --- Search and sort.
   const search = page.getByRole("searchbox", { name: "Search boards by name" });
   await search.fill("plan LAUNCH");
